@@ -5,20 +5,12 @@ import { Check, ChevronDown, CircleAlert } from "lucide-react";
 import { useMachine } from "@/components/machineProvider";
 import styles from "./machineSelect.module.css";
 
-// 사용자가 등록한 테스트 데이터 목록. 실제 검색 가능 여부는 장비 선택 후 확인한다.
-const testMachineCodes: Record<string, string[]> = {
-  yunam: ["M006", "M007", "M008", "M009", "M021", "M022", "M044", "M045", "M046"],
-  yulkok: ["M001", "M002", "M003", "M004", "M005"],
-  poongsan: ["M001", "M002", "M003", "M004", "M005"],
-};
-
 export default function MachineSelect({ value, onChange, disabled = false }: {
   value?: string;
   onChange: (code: string) => void;
   disabled?: boolean;
 }) {
-  const { factoryId, machines, status, refreshMachines } = useMachine();
-  const testCodes = testMachineCodes[factoryId] ?? [];
+  const { machines, status, refreshMachines } = useMachine();
 
   const [isOpen, setIsOpen] = useState(false);
   const controlRef = useRef<HTMLDivElement>(null);
@@ -41,9 +33,6 @@ export default function MachineSelect({ value, onChange, disabled = false }: {
   const isUnready = (machine: typeof machines[number]) => !machine.can_select;
   const readinessLabel = (machine: typeof machines[number]) => machine.readiness === "no_documents" ? "준비 중 · 매뉴얼 미등록"
     : machine.readiness === "check_failed" ? "준비 상태 확인 실패" : "준비 중 · 검색 데이터 미구축";
-  const sortedMachines = [...machines].sort((a, b) =>
-    Number(testCodes.includes(b.machine_code)) - Number(testCodes.includes(a.machine_code)) ||
-    Number(b.can_select) - Number(a.can_select) || a.machine_code.localeCompare(b.machine_code, undefined, { numeric: true }));
   const placeholder = status === "loading" ? "장비 목록 불러오는 중"
     : status === "error" ? "장비 목록 조회 실패"
     : value === "ALL" ? "전체 장비" : value && !selected ? `${value} · 미등록 장비`
@@ -99,7 +88,7 @@ export default function MachineSelect({ value, onChange, disabled = false }: {
               options[index]?.focus();
             }}
           >
-            {sortedMachines.map(machine => (
+            {machines.map(machine => (
               <button type="button" role="option" key={machine.machine_code}
                 aria-selected={machine.machine_code === value} disabled={disabled || !machine.can_select}
                 className={`${styles.option} ${isUnready(machine) ? styles.unready : ""}`}

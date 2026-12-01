@@ -30,6 +30,20 @@ export type Machine = {
   has_electrical: boolean;
 };
 
+// 사용자가 등록한 테스트 데이터 목록. 실제 검색 가능 여부는 장비 선택 후 확인한다.
+const testMachineCodes: Record<string, string[]> = {
+  yunam: ["M006", "M007", "M008", "M009", "M021", "M022", "M044", "M045", "M046"],
+  yulkok: ["M001", "M002", "M003", "M004", "M005"],
+  poongsan: ["M001", "M002", "M003", "M004", "M005"],
+};
+
+function sortMachines(machines: Machine[], factoryId: FactoryId) {
+  const testCodes = testMachineCodes[factoryId] ?? [];
+  return [...machines].sort((a, b) =>
+    Number(testCodes.includes(b.machine_code)) - Number(testCodes.includes(a.machine_code)) ||
+    Number(b.can_select) - Number(a.can_select) || a.machine_code.localeCompare(b.machine_code, undefined, { numeric: true }));
+}
+
 const MachineContext = createContext<{
   factories: { id: string; name: string }[];
   factoryId: FactoryId;
@@ -103,14 +117,15 @@ export default function MachineProvider({ children }: { children: React.ReactNod
     }
     api.get<Machine[]>("/api/prompts/machines", { signal: controller.signal, headers: { "X-Factory-Id": factoryId }, params: { llm_model: llmModel } }).then(({ data }) => {
       if (controller.signal.aborted) return;
+      const sortedMachines = sortMachines(data, factoryId);
       if (!initialized.current) {
         const saved = readLastMachine(factoryId);
-        const remembered = data.find(machine => machine.machine_code === saved && machine.can_select)?.machine_code;
-        const initial = data.find(machine => machine.machine_code === process.env.MCODE?.trim() && machine.can_select)?.machine_code;
+        const remembered = sortedMachines.find(machine => machine.machine_code === saved && machine.can_select)?.machine_code;
+        const initial = sortedMachines.find(machine => machine.can_select)?.machine_code;
         setMachineCode(remembered ?? initial);
       }
       initialized.current = true;
-      setMachines(data);
+      setMachines(sortedMachines);
       setLoadedModel(llmModel);
       setLoadedFactory(factoryId);
       setLoadedRevision(revision);
@@ -125,8 +140,8 @@ export default function MachineProvider({ children }: { children: React.ReactNod
     if (!machineCode || loadedFactory !== factoryId || loadedModel !== llmModel
       || loadedRevision !== revision || status !== "ready") return;
     const controller = new AbortController();
-    const updateMachine = (machine: Machine) => setMachines(previous => previous.map(
-      item => item.machine_code === machine.machine_code ? machine : item));
+    const updateMachine = (machine: Machine) => setMachines(previous => sortMachines(previous.map(
+      item => item.machine_code === machine.machine_code ? machine : item), factoryId));
     api.get<Machine>(`/api/prompts/machines/${encodeURIComponent(machineCode)}/readiness`, {
       signal: controller.signal, headers: { "X-Factory-Id": factoryId }, params: { llm_model: llmModel },
     }).then(({ data }) => {
