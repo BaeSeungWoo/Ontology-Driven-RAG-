@@ -322,6 +322,10 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
     <div className={`${styles.chatPage} tw-chat-page`}>
       <AppHeader onStartNewChat={resetToNewSession}>
         <div className={styles.headerSettings}>
+          <p className={styles.releaseNotice}>
+            <span>베타버전</span>
+            <span>정식배포 12월31일</span>
+          </p>
           <FactorySelect disabled={isSessionLoading || isSettingsOpen} onChange={factory => {
             resetToNewSession();
             setRecommendationsEnabled(true);

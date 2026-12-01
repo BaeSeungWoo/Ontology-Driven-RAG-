@@ -10,8 +10,6 @@ import PromptListModal from "./promptListModal";
 import MachineSelect from "./machineSelect";
 import styles from "./promptSetting.module.css";
 
-const releaseDate = process.env.NEXT_PUBLIC_RELEASE_DATE?.trim() || "미정";
-
 type PromptSettingProps = {
   selectedMachineCode?: string;
   onSelectMachineCode: (code: string) => void;
@@ -135,7 +133,6 @@ export default function PromptSetting({
       >
         <Settings size={25} aria-hidden="true" />
       </button>
-      <p className={styles.releaseLabel}>베타버전 · 배포일자 {releaseDate}</p>
 
       {isOpen && (
         <PromptListModal

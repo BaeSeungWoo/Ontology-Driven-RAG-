@@ -1,10 +1,8 @@
 .headerControls {
-  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 12px;
-  padding-bottom: 18px;
 }
 
 .questionerGroup {
@@ -14,19 +12,6 @@
 
 .questionerField {
   position: relative;
-}
-
-.releaseLabel {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  max-width: 100%;
-  margin: 0;
-  color: #344572;
-  font-size: 11px;
-  line-height: 14px;
-  text-align: right;
-  overflow-wrap: anywhere;
 }
 
 .questionerLabel {
@@ -118,10 +103,6 @@
 }
 
 @media (max-width: 600px) {
-  .headerControls {
-    margin-left: auto;
-  }
-
   .questionerGroup {
     flex: 1 0 140px;
   }

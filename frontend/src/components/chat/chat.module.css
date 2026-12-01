@@ -16,13 +16,29 @@
 
 .headerSettings {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   flex-wrap: wrap;
   flex-shrink: 0;
   max-width: 100%;
   margin-left: auto;
-  padding-top: 18px;
+}
+
+.releaseNotice {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: #fff7e2;
+  color: #86620d;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+  white-space: nowrap;
 }
 
 .chatPage :global(.tw-chat-layout) {
@@ -769,12 +785,6 @@
   .chatAssetPanel {
     grid-row: 3;
     max-height: 240px;
-  }
-}
-
-@media (max-width: 1200px) {
-  .headerSettings {
-    padding-top: 0;
   }
 }
 
