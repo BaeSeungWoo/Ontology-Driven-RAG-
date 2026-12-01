@@ -28,6 +28,7 @@ export type HistorySearchResponse = HistoryResponse & {
 export type HistoryPaginationPayload = {
   page: number;
   page_size: number;
+  machine_code: string;
 };
 
 export type HistoryQuestionerPayload = {

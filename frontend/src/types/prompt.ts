@@ -51,5 +51,4 @@ export type PromptListResult = {
   rows: PromptSelectableRow[];
   machineCode: string | null;
   machineInfo: MachineInfo | null;
-  isMainServer: boolean;
 };

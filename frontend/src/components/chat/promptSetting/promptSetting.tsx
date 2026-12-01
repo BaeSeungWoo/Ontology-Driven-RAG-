@@ -10,6 +10,8 @@ import PromptListModal from "./promptListModal";
 import MachineSelect from "./machineSelect";
 import styles from "./promptSetting.module.css";
 
+const releaseDate = process.env.NEXT_PUBLIC_RELEASE_DATE?.trim() || "미정";
+
 type PromptSettingProps = {
   selectedMachineCode?: string;
   onSelectMachineCode: (code: string) => void;
@@ -104,21 +106,23 @@ export default function PromptSetting({
   return (
     <div className={styles.headerControls}>
       <MachineSelect value={selectedMachineCode} onChange={onSelectMachineCode} disabled={machineSelectionDisabled} />
-      <div className={styles.questionerField}>
-        <label htmlFor="questioner-input" className={styles.questionerLabel}>질문자</label>
-        <input
-          id="questioner-input"
-          type="text"
-          aria-required="true"
-          aria-invalid={isQuestionerMissing}
-          value={questioner}
-          onChange={(event) => handleChangeQuestioner(event.target.value)}
-          className={[styles.questionerInput, isQuestionerMissing ? styles.questionerInputMissing : ""].join(" ")}
-          placeholder="질문자명 입력"
-        />
-        <fieldset className={styles.questionerBorder} aria-hidden="true">
-          <legend>질문자</legend>
-        </fieldset>
+      <div className={styles.questionerGroup}>
+        <div className={styles.questionerField}>
+          <label htmlFor="questioner-input" className={styles.questionerLabel}>질문자</label>
+          <input
+            id="questioner-input"
+            type="text"
+            aria-required="true"
+            aria-invalid={isQuestionerMissing}
+            value={questioner}
+            onChange={(event) => handleChangeQuestioner(event.target.value)}
+            className={[styles.questionerInput, isQuestionerMissing ? styles.questionerInputMissing : ""].join(" ")}
+            placeholder="질문자명 입력"
+          />
+          <fieldset className={styles.questionerBorder} aria-hidden="true">
+            <legend>질문자</legend>
+          </fieldset>
+        </div>
       </div>
       <button
         type="button"
@@ -131,6 +135,7 @@ export default function PromptSetting({
       >
         <Settings size={25} aria-hidden="true" />
       </button>
+      <p className={styles.releaseLabel}>베타버전 · 배포일자 {releaseDate}</p>
 
       {isOpen && (
         <PromptListModal

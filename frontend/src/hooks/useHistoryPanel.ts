@@ -57,24 +57,25 @@ export function toHistoryItem(row: HistoryResponse, selectedSessionId: number | 
   };
 }
 
-export function useHistoryPanel({ selectedSessionId, refreshKey }: {
+export function useHistoryPanel({ machineCode, selectedSessionId, refreshKey }: {
+  machineCode?: string;
   selectedSessionId: number | null;
   refreshKey: number;
 }) {
   const [rows, setRows] = useState<HistoryResponse[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasMore, setHasMore] = useState(true);
+  const [isLoading, setIsLoading] = useState(Boolean(machineCode));
+  const [hasMore, setHasMore] = useState(Boolean(machineCode));
   const [error, setError] = useState("");
   const cursor = useRef({ page: 0, totalPages: 1, loading: false });
 
   const loadMore = useCallback(async () => {
     const current = cursor.current;
-    if (current.loading || current.page >= current.totalPages) return;
+    if (!machineCode || current.loading || current.page >= current.totalPages) return;
     current.loading = true;
     setIsLoading(true);
     setError("");
     try {
-      const response = await getHistoryPagination({ page: current.page + 1, page_size: 20 });
+      const response = await getHistoryPagination({ page: current.page + 1, page_size: 20, machine_code: machineCode });
       if (cursor.current !== current) return;
       setRows(previous => {
         const merged = new Map(previous.map(row => [row.sessionId, row]));
@@ -93,15 +94,15 @@ export function useHistoryPanel({ selectedSessionId, refreshKey }: {
         setIsLoading(false);
       }
     }
-  }, []);
+  }, [machineCode]);
 
   useEffect(() => {
     cursor.current = { page: 0, totalPages: 1, loading: false };
     setRows([]);
-    setHasMore(true);
+    setHasMore(Boolean(machineCode));
     void loadMore();
     return () => { cursor.current = { ...cursor.current }; };
-  }, [refreshKey, loadMore]);
+  }, [refreshKey, machineCode, loadMore]);
 
   return {
     historyItems: rows.map(row => toHistoryItem(row, selectedSessionId)),

@@ -6,12 +6,21 @@ import api, { setApiFactory, type FactoryId } from "@/services/api";
 import type { LlmModel } from "@/constants/llmOptions";
 import type { PersonaType } from "@/constants/personaOptions";
 
+const machineStorageKey = (factoryId: FactoryId) => `ontology-rag:last-machine:${factoryId}`;
+
+function readLastMachine(factoryId: FactoryId) {
+  try {
+    return window.localStorage.getItem(machineStorageKey(factoryId));
+  } catch {
+    return null;
+  }
+}
+
 export type Machine = {
   machine_code: string;
   machine_name: string;
   machine_controller: string;
   machine_ver: string;
-  is_assigned: boolean;
   can_select: boolean;
   has_documents: boolean;
   readiness: "unchecked" | "no_documents" | "no_search_data" | "check_failed" | "partial" | "ready";
@@ -19,7 +28,6 @@ export type Machine = {
   document_count: number;
   has_ladder: boolean;
   has_electrical: boolean;
-  is_main_server: boolean;
 };
 
 const MachineContext = createContext<{
@@ -34,6 +42,7 @@ const MachineContext = createContext<{
   setLlmModel: (model: LlmModel) => void;
   machineCode?: string;
   setMachineCode: (code: string | undefined) => void;
+  selectMachine: (code: string) => void;
   status: "loading" | "ready" | "error";
   selectionStatus: "idle" | "loading" | "ready" | "error";
   selectionError: string;
@@ -72,6 +81,15 @@ export default function MachineProvider({ children }: { children: React.ReactNod
     setPersona(persona);
   };
 
+  const selectMachine = (code: string) => {
+    setMachineCode(code);
+    try {
+      window.localStorage.setItem(machineStorageKey(factoryId), code);
+    } catch {
+      // 장비 선택은 브라우저에 저장할 수 없어도 적용한다.
+    }
+  };
+
   useEffect(() => {
     const controller = new AbortController();
     if (!factoryId) {
@@ -85,11 +103,11 @@ export default function MachineProvider({ children }: { children: React.ReactNod
     }
     api.get<Machine[]>("/api/prompts/machines", { signal: controller.signal, headers: { "X-Factory-Id": factoryId }, params: { llm_model: llmModel } }).then(({ data }) => {
       if (controller.signal.aborted) return;
-      const assigned = data.find(machine => machine.is_assigned && machine.can_select)?.machine_code;
-      const master = data.some(machine => machine.is_main_server);
-      if (!initialized.current || !master) {
-        const initial = master ? data.find(machine => machine.machine_code === process.env.MCODE?.trim() && machine.can_select)?.machine_code : undefined;
-        setMachineCode(initial ?? assigned);
+      if (!initialized.current) {
+        const saved = readLastMachine(factoryId);
+        const remembered = data.find(machine => machine.machine_code === saved && machine.can_select)?.machine_code;
+        const initial = data.find(machine => machine.machine_code === process.env.MCODE?.trim() && machine.can_select)?.machine_code;
+        setMachineCode(remembered ?? initial);
       }
       initialized.current = true;
       setMachines(data);
@@ -137,7 +155,7 @@ export default function MachineProvider({ children }: { children: React.ReactNod
   if (!factoryId) return status === "error"
     ? <button onClick={() => setRevision(value => value + 1)}>공장 목록 다시 불러오기</button>
     : <p>공장 목록을 불러오는 중입니다.</p>;
-  return <MachineContext.Provider value={{ factories, factoryId, setFactoryId, executionMachineCode: machineCode, personaType, setPersonaType, machines, machineCode, setMachineCode, llmModel, setLlmModel, status: (loadedModel !== llmModel || loadedFactory !== factoryId) && status !== "error" ? "loading" : status,
+  return <MachineContext.Provider value={{ factories, factoryId, setFactoryId, executionMachineCode: machineCode, personaType, setPersonaType, machines, machineCode, setMachineCode, selectMachine, llmModel, setLlmModel, status: (loadedModel !== llmModel || loadedFactory !== factoryId) && status !== "error" ? "loading" : status,
     selectionStatus: !machineCode ? "idle" : selection?.key === selectionKey ? selection.status : "loading",
     selectionError: selection?.key === selectionKey ? selection.error : "",
     refreshMachines: () => {

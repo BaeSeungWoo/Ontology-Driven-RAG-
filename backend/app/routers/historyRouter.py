@@ -3,36 +3,34 @@ from pydantic import BaseModel
 from typing import Literal
 import json
 import traceback
-import os
 from fastapi.responses import StreamingResponse
 from app.core import answer_jobs
 from app.database import database
 from app.factories.config import get_factory_config
 from app.factories.machines import PROMPT_FACTORIES, load_machine_info, request_factory
 from app.core.machine_readiness import require_machine_ready
-from app.security.validate_code import session_machine_code, resolve_request_code, validate_code
+from app.security.validate_code import is_local_history_admin, require_local_history_admin, session_machine_code, validate_code
 from dotenv import load_dotenv
 
 historyRouter = APIRouter(prefix="/api/history", tags=["history"])
 
 
-def set_history_code(ctx) -> str:
-    if ctx.is_main_server:
-        return "ALL"   # 또는 프로시저가 이해하는 다른 전체조회 값
-    if not ctx.request_machine_code:
-        raise HTTPException(status_code=403, detail="IP에 매핑된 장비가 없습니다.")
-    return ctx.request_machine_code
+def set_history_code(request: Request, requested_code: str | None = None) -> str:
+    if requested_code is None:
+        if is_local_history_admin(request):
+            return "ALL"
+        raise HTTPException(status_code=400, detail="조회할 장비코드를 선택해 주세요.")
+    code = requested_code.strip()
+    if not code or code == "ALL":
+        raise HTTPException(status_code=400, detail="조회할 장비코드를 선택해 주세요.")
+    if code not in load_machine_info(request):
+        raise HTTPException(status_code=404, detail="등록되지 않은 장비코드입니다.")
+    return code
 
 
 @historyRouter.post("/getHistory")
 def getHistoryList(client_request: Request):
-    machine_info = load_machine_info(client_request)
-    ctx = resolve_request_code(
-        request=client_request,
-        machines=machine_info,
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
-    machine_code = set_history_code(ctx)
+    machine_code = set_history_code(client_request)
     try:
         history_list = database.getHistoryList(machine_code, request_factory(client_request))
         return _history_rows_to_json(history_list, client_request)
@@ -47,16 +45,12 @@ def getHistoryList(client_request: Request):
 class HistorySearchRequest(BaseModel):
     mode: Literal["sessions", "messages"] = "sessions"
     feedback: Literal["도움됨", "틀림", "부분도움", "평가"] | None = None
+    machine_code: str | None = None
 
 
 @historyRouter.post("/search")
 def searchHistory(req: HistorySearchRequest, client_request: Request):
-    ctx = resolve_request_code(
-        request=client_request,
-        machines=load_machine_info(client_request),
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
-    machine_code = set_history_code(ctx)
+    machine_code = set_history_code(client_request, req.machine_code)
     try:
         histories = _history_rows_to_json(database.getHistoryList(machine_code, request_factory(client_request)), client_request)
         answers = database.getHistoryAnswers([row["sessionId"] for row in histories], None if req.feedback == "평가" else req.feedback)
@@ -83,6 +77,7 @@ def searchHistory(req: HistorySearchRequest, client_request: Request):
 class HistoryPaginationRequest(BaseModel):
     page: int
     page_size: int
+    machine_code: str | None = None
 
 
 class HistoryQuestionerRequest(BaseModel):
@@ -135,13 +130,7 @@ def _paginate_rows(rows, page: int, page_size: int):
 
 @historyRouter.post("/getHistoryPagination")
 def getHistoryPagination(req: HistoryPaginationRequest, client_request: Request):
-    machine_info = load_machine_info(client_request)
-    ctx = resolve_request_code(
-        request=client_request,
-        machines=machine_info,
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
-    machine_code = set_history_code(ctx)
+    machine_code = set_history_code(client_request, req.machine_code)
     try:
         page, page_size = _sanitize_page(req.page, req.page_size)
         histories = _history_rows_to_json(database.getHistoryList(machine_code, request_factory(client_request)), client_request)
@@ -167,13 +156,7 @@ def getHistoryPagination(req: HistoryPaginationRequest, client_request: Request)
 
 @historyRouter.post("/getHistoryQuestioner")
 def getHistoryQuestioner(req: HistoryQuestionerRequest, client_request: Request):
-    machine_info = load_machine_info(client_request)
-    ctx = resolve_request_code(
-        request=client_request,
-        machines=machine_info,
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
-    machine_code = set_history_code(ctx)
+    machine_code = set_history_code(client_request)
     try:
         histories = _history_rows_to_json(database.getHistoryList(machine_code, request_factory(client_request)), client_request)
         if req.questioner is None:
@@ -254,12 +237,7 @@ def createSession(req: CreateSessionRequest, client_request: Request):
     if req.llm_mode == "cms" and req.llm_persona != "manager":
         raise HTTPException(status_code=400, detail="CMS 모드는 관리자 페르소나에서 사용하세요.")
     machine_info = load_machine_info(client_request)
-    ctx = resolve_request_code(
-        request=client_request,
-        machines=machine_info,
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
-    machine_code = session_machine_code(ctx, req.machine_code, machine_info)
+    machine_code = session_machine_code(req.machine_code, machine_info)
     config = get_factory_config(req.llm_model, request_factory(client_request))
     require_machine_ready(machine_code, config, config.machines, req.llm_mode, req.llm_persona)
     if req.llm_mode == "electrical":
@@ -274,7 +252,7 @@ def createSession(req: CreateSessionRequest, client_request: Request):
             req.title,
             req.llm_model,
             req.llm_mode,
-            req.prompt_no if ctx.factory_id in PROMPT_FACTORIES else None,
+            req.prompt_no if request_factory(client_request) in PROMPT_FACTORIES else None,
             machine_code,
             req.llm_persona,
             request_factory(client_request),
@@ -286,18 +264,18 @@ def createSession(req: CreateSessionRequest, client_request: Request):
         raise HTTPException(status_code=500, detail=f"newSession error: {str(e)}")
 
 
+@historyRouter.get("/management")
+def history_management(client_request: Request):
+    return {"can_manage": is_local_history_admin(client_request)}
+
+
 class SessionPinRequest(BaseModel):
     is_pinned: bool
 
 
 @historyRouter.put("/sessions/{session_id}/pin")
 def setSessionPinned(session_id: int, req: SessionPinRequest, client_request: Request):
-    ctx = resolve_request_code(
-        request=client_request,
-        machines=load_machine_info(client_request),
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
-    validate_code(ctx, database.getChatSessionInfo(session_id))
+    validate_code(request_factory(client_request), database.getChatSessionInfo(session_id))
     if not database.setSessionPinned(session_id, req.is_pinned):
         raise HTTPException(status_code=404, detail="세션을 찾을 수 없습니다.")
     return {"isPinned": req.is_pinned}
@@ -305,15 +283,10 @@ def setSessionPinned(session_id: int, req: SessionPinRequest, client_request: Re
 
 @historyRouter.delete("/sessions/{session_id}")
 async def deleteChatSession(session_id: int, client_request: Request):
-    machine_info = load_machine_info(client_request)
-    ctx = resolve_request_code(
-        request=client_request,
-        machines=machine_info,
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
+    require_local_history_admin(client_request)
 
     session_info = database.getChatSessionInfo(session_id)
-    validate_code(ctx, session_info)
+    validate_code(request_factory(client_request), session_info)
 
     if session_id in answer_jobs.active:
         raise HTTPException(409, "답변 생성을 중단한 뒤 대화를 삭제해 주세요.")
@@ -328,9 +301,7 @@ async def deleteChatSession(session_id: int, client_request: Request):
 
 
 def authorized_job(session_id, client_request):
-    ctx = resolve_request_code(client_request, load_machine_info(client_request),
-                               {os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")})
-    validate_code(ctx, database.getChatSessionInfo(session_id))
+    validate_code(request_factory(client_request), database.getChatSessionInfo(session_id))
     return answer_jobs.active.get(session_id)
 
 
@@ -361,15 +332,9 @@ async def stop_answer(session_id: int, message_id: int, generation_id: str, clie
 
 @historyRouter.post("/getMessages")
 def getMessages(req: GetMessagesRequest, client_request: Request):
-    machine_info = load_machine_info(client_request)
-    ctx = resolve_request_code(
-        request=client_request,
-        machines=machine_info,
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
 
     session_info = database.getChatSessionInfo(req.session_id)
-    validate_code(ctx, session_info)
+    validate_code(request_factory(client_request), session_info)
 
     try:
         rows = database.getChatMessagesBySession(req.session_id)
@@ -413,15 +378,9 @@ def getMessages(req: GetMessagesRequest, client_request: Request):
 
 @historyRouter.post("/messages", response_model=CreateMessageResponse)
 def createMessage(req: CreateMessageRequest, client_request: Request):
-    machine_info = load_machine_info(client_request)
-    ctx = resolve_request_code(
-        request=client_request,
-        machines=machine_info,
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
 
     session_info = database.getChatSessionInfo(req.session_id)
-    validate_code(ctx, session_info)
+    validate_code(request_factory(client_request), session_info)
 
     try:
         if req.role not in ("user", "assistant"):
@@ -439,19 +398,13 @@ def createMessage(req: CreateMessageRequest, client_request: Request):
 
 @historyRouter.put("/messages/{message_id}", response_model=UpdateMessageResponse)
 def updateMessage(message_id: int, req: UpdateMessageRequest, client_request: Request):
-    machine_info = load_machine_info(client_request)
-    ctx = resolve_request_code(
-        request=client_request,
-        machines=machine_info,
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
 
     session_id = database.getSessionIdByMessageId(message_id)
     if session_id is None:
         raise HTTPException(status_code=404, detail="메시지를 찾을 수 없습니다.")
 
     session_info = database.getChatSessionInfo(session_id)
-    validate_code(ctx, session_info)
+    validate_code(request_factory(client_request), session_info)
 
     try:
         metadata_json = json.dumps(req.metadata, ensure_ascii=False) if req.metadata is not None else None
@@ -465,15 +418,10 @@ def updateMessage(message_id: int, req: UpdateMessageRequest, client_request: Re
 
 @historyRouter.put("/messages/{message_id}/feedback", response_model=UpdateMessageResponse)
 def updateFeedback(message_id: int, req: UpdateFeedbackRequest, client_request: Request):
-    ctx = resolve_request_code(
-        request=client_request,
-        machines=load_machine_info(client_request),
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
     session_id = database.getSessionIdByMessageId(message_id)
     if session_id is None:
         raise HTTPException(status_code=404, detail="메시지를 찾을 수 없습니다.")
-    validate_code(ctx, database.getChatSessionInfo(session_id))
+    validate_code(request_factory(client_request), database.getChatSessionInfo(session_id))
 
     try:
         if not database.updateChatMessageFeedback(message_id, req.feedback):
@@ -491,15 +439,10 @@ def updateReason(message_id: int, req: UpdateReasonRequest, client_request: Requ
     reason = req.reason.strip()
     if not reason:
         raise HTTPException(422, "평가사유를 입력해 주세요.")
-    ctx = resolve_request_code(
-        request=client_request,
-        machines=load_machine_info(client_request),
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
     session_id = database.getSessionIdByMessageId(message_id)
     if session_id is None:
         raise HTTPException(404, "메시지를 찾을 수 없습니다.")
-    validate_code(ctx, database.getChatSessionInfo(session_id))
+    validate_code(request_factory(client_request), database.getChatSessionInfo(session_id))
     try:
         if not database.updateChatMessageReason(message_id, reason):
             raise HTTPException(404, "평가할 답변을 찾을 수 없습니다.")

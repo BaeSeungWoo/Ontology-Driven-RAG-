@@ -1,5 +1,3 @@
-﻿import os
-
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -11,29 +9,27 @@ from app.factories.config import get_factory_config
 from app.factories.machines import PROMPT_FACTORIES, factory_options, load_machine_info, request_factory
 from app.core.machine_readiness import machine_readiness
 from pipeline.ingestion.machine_resolver import machine_documents
-from app.security.validate_code import resolve_request_code, session_machine_code
+from app.security.validate_code import session_machine_code
 
 promptRouter = APIRouter(prefix="/api/prompts", tags=["prompts"])
 
 
 
 
-def _machine_list_item(code, info, ctx):
+def _machine_list_item(code, info):
     documents = set(machine_documents(info, "manual")) | set(machine_documents(info, "controller"))
     return {
         "machine_code": code,
         "machine_name": info["machine_name"],
         "machine_controller": info.get("machine_controller", ""),
         "machine_ver": info.get("machine_ver", ""),
-        "is_assigned": code == ctx.request_machine_code,
         "has_documents": bool(machine_documents(info)),
         "readiness": "unchecked",
         "searchable_document_count": 0,
         "document_count": len(documents),
         "has_ladder": bool(machine_documents(info, "ladder")),
         "has_electrical": bool(machine_documents(info, "electrical")),
-        "can_select": ctx.is_main_server or code == ctx.request_machine_code,
-        "is_main_server": ctx.is_main_server,
+        "can_select": True,
     }
 
 
@@ -45,26 +41,16 @@ def get_factories():
 @promptRouter.get("/machines")
 def get_machines(client_request: Request, llm_model: str = "vllm_config"):
     machines = load_machine_info(client_request)
-    ctx = resolve_request_code(
-        request=client_request, machines=machines,
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
-    return [_machine_list_item(code, info, ctx) for code, info in machines.items()]
+    return [_machine_list_item(code, info) for code, info in machines.items()]
 
 
 @promptRouter.get("/machines/{machine_code}/readiness")
 def get_machine_readiness(machine_code: str, client_request: Request, llm_model: str = "vllm_config"):
     machines = load_machine_info(client_request)
-    ctx = resolve_request_code(
-        request=client_request, machines=machines,
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
-    if not ctx.is_main_server and machine_code != ctx.request_machine_code:
-        raise HTTPException(403, "다른 장비에는 접근이 불가능합니다.")
     if machine_code not in machines:
         raise HTTPException(404, detail={"message": "등록되지 않은 장비코드입니다.", "machine_code": machine_code})
     info = machines[machine_code]
-    result = _machine_list_item(machine_code, info, ctx)
+    result = _machine_list_item(machine_code, info)
     if not machine_documents(info):
         state = {"readiness": "no_documents", "searchable_document_count": 0,
                  "document_count": 0, "has_ladder": False, "has_electrical": False}
@@ -84,15 +70,10 @@ def get_machine_readiness(machine_code: str, client_request: Request, llm_model:
 @promptRouter.post("/getPromptList")
 def getPromptList(client_request: Request, machine_code: str | None = None):
     machine_info = load_machine_info(client_request)
-    ctx = resolve_request_code(
-        request=client_request,
-        machines=machine_info,
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
 
-    selected_code = session_machine_code(ctx, machine_code, machine_info) if machine_code else ctx.request_machine_code
+    selected_code = session_machine_code(machine_code, machine_info) if machine_code else None
     try:
-        prompt_list = database.getPromptList() if ctx.factory_id in PROMPT_FACTORIES else []
+        prompt_list = database.getPromptList() if request_factory(client_request) in PROMPT_FACTORIES else []
         json_data = []
 
         for row in prompt_list:
@@ -110,7 +91,6 @@ def getPromptList(client_request: Request, machine_code: str | None = None):
             "rows": json_data,
             "machine_code": selected_code,
             "machine_info": machine_info.get(selected_code),
-            "is_main_server": ctx.is_main_server,
         }
     except Exception as e:
         print(f"get_prompt_list error: {e}")

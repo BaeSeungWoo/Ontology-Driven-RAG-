@@ -13,8 +13,6 @@ from fastapi.responses import Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-import os
-
 ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
@@ -26,12 +24,11 @@ from app.core import answer_jobs
 from app.core.document_action import document_reply
 from app.service import JudgeRAGService
 from app.core.question_recommendations import recommend_questions, run_until_disconnect
-from app.security.validate_code import cms_machine_code, session_machine_code, resolve_request_code, validate_code
+from app.security.validate_code import cms_machine_code, session_machine_code, validate_code
 from app.core.machine_readiness import require_machine_ready
 from app.routers.promptRouter import promptRouter
 from app.routers.historyRouter import historyRouter
 from app.routers.dailyReportRouter import dailyReportRouter
-from app.routers.checkpointRouter import checkpointRouter
 from app.routers.documentRouter import documentRouter
 from app.routers.figureRouter import figureRouter
 from app.routers.alarmRouter import alarmRouter
@@ -119,15 +116,10 @@ class RecommendationRequest(BaseModel):
 
 
 def recommendation_machine_code(request, client_request, service):
-    ctx = resolve_request_code(
-        request=client_request,
-        machines=service.config.machines,
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
     if request.session_id is not None:
-        machine_code = validate_code(ctx, database.getChatSessionInfo(request.session_id))
+        machine_code = validate_code(service.config.id, database.getChatSessionInfo(request.session_id))
     else:
-        machine_code = session_machine_code(ctx, request.machine_code, service.config.machines)
+        machine_code = session_machine_code(request.machine_code, service.config.machines)
     require_machine_ready(machine_code, service.config, service.config.machines, mode=request.source)
     return service, machine_code
 
@@ -181,16 +173,11 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
     
     service = get_service(factory_id, request_factory(client_request))
 
-    ctx = resolve_request_code(
-        request=client_request,
-        machines = service.config.machines,
-        main_server_ips={os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
 
     session_info = database.getChatSessionInfo(request.session_id)
-    effective_machine_code = validate_code(ctx, session_info)
+    effective_machine_code = validate_code(service.config.id, session_info)
     if request.mode in {"electrical", "cms"}:
-        effective_machine_code = cms_machine_code(effective_machine_code, request.machine_code, ctx, service.config.machines)
+        effective_machine_code = cms_machine_code(effective_machine_code, request.machine_code, service.config.machines)
     if request.mode == "electrical":
         from app.core.electrical_qa import validate_machine
         try:
@@ -215,7 +202,7 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
         except ValueError:
             preset = None
         if isinstance(preset, dict) and "rag_rules" in preset:
-            if ctx.factory_id not in PROMPT_FACTORIES or not (
+            if service.config.id not in PROMPT_FACTORIES or not (
                 request.mode == "rag" or (request.mode == "repairHistory" and request.persona_type == "operator")
             ):
                 raise HTTPException(422, "현재 공장과 모드에서는 RAG 저장본을 적용할 수 없습니다.")
@@ -287,7 +274,6 @@ def list_configs():
 app.include_router(promptRouter)
 app.include_router(historyRouter)
 app.include_router(dailyReportRouter)
-app.include_router(checkpointRouter)
 app.include_router(documentRouter)
 app.include_router(figureRouter)
 app.include_router(alarmRouter)

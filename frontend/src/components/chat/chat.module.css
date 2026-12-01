@@ -10,17 +10,19 @@
   --history-width: 240px;
   --chat-accent: #1b5e9e;
   --chat-accent-soft: #e8f0f9;
+  --app-header-min-height: 84px;
   font-family: "IBM Plex Sans KR", "Malgun Gothic", system-ui, sans-serif;
 }
 
 .headerSettings {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   flex-wrap: wrap;
   flex-shrink: 0;
   max-width: 100%;
   margin-left: auto;
+  padding-top: 18px;
 }
 
 .chatPage :global(.tw-chat-layout) {
@@ -767,6 +769,12 @@
   .chatAssetPanel {
     grid-row: 3;
     max-height: 240px;
+  }
+}
+
+@media (max-width: 1200px) {
+  .headerSettings {
+    padding-top: 0;
   }
 }
 

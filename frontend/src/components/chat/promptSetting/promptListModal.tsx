@@ -53,7 +53,6 @@ export default function PromptListModal({
 
   const [machineCode, setMachineCode] = useState<string | null>(null);
   const [machineInfo, setMachineInfo] = useState<MachineInfo | null>(null);
-  const [isMainServer, setIsMainServer] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -66,14 +65,12 @@ export default function PromptListModal({
         setListFailed(false);
         setMachineCode(result.machineCode);
         setMachineInfo(result.machineInfo);
-        setIsMainServer(result.isMainServer);
       } catch (error) {
         console.error("프롬프트 목록 조회 실패", error);
         if (!mounted) return;
         setListFailed(true);
         setMachineCode(null);
         setMachineInfo(null);
-        setIsMainServer(false);
       }
     };
 
@@ -193,7 +190,6 @@ export default function PromptListModal({
             <MachineInfoPanel
               machineCode={machineCode}
               machineInfo={machineInfo}
-              isMainServer={isMainServer}
             />
           </div>
         {showEditor && (

@@ -41,7 +41,6 @@
 .heading { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; color: #182d60; font-size: 13px; }
 .heading > span { padding: 2px 7px; border-radius: 6px; background: #edf3fc; color: #55729c; font-size: 11px; }
 .guide { display: flex; align-items: center; gap: 5px; margin: 10px 6px 12px; color: #77859b; font-size: 11px; }
-.guide svg { flex-shrink: 0; }
 .list { max-height: min(360px, 55vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #cbd5e4 transparent; }
 .option {
   display: flex;
@@ -67,9 +66,6 @@
 .machineText strong { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
 .machineText > span { font-size: 11px; color: #7a8699; }
 .option:disabled .machineText > span { color: #9ba4b2; }
-.option.testData { background: #e0f2ec; }
-.option.testData:hover:not(:disabled) { background: #cce9df; }
-.option.testData:disabled:hover { background: #e0f2ec; }
 .trigger:focus-visible, .option:focus-visible, .list:focus-visible { outline: 2px solid #1659c7; outline-offset: -2px; }
 
 @media (max-width: 600px) {

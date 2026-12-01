@@ -282,7 +282,8 @@
 .cardDeleteButton:hover {
   background: #fbe7eb;
 }
-.cardDeleteButton.pinButton { right: 28px; color: var(--chat-accent); }
+.cardDeleteButton.pinButton { color: var(--chat-accent); }
+.pinButton:not(:only-of-type) { right: 28px; }
 .pinButton:not(:disabled):hover,
 .pinButton:focus-visible {
   background: var(--chat-accent);

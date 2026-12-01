@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Plus, Search } from "lucide-react";
 import { formatHistoryDateGroup } from "./historyTime";
 import { useHistoryPanel } from "@/hooks/useHistoryPanel";
-import { deleteHistorySession, setHistoryPin } from "@/services/historyApi";
+import { canDeleteHistory, deleteHistorySession, setHistoryPin } from "@/services/historyApi";
 import HistoryCard, { type HistoryItem } from "./historyCard";
 import HistorySearch from "./historySearch";
 import styles from "./history.module.css";
 
 type HistoryProps = {
+  machineCode?: string;
   selectedSessionId: number | null;
   onSelectSession: (sessionId: number, sessionMeta?: HistoryItem) => void;
   onStartNewChat?: () => void;
@@ -18,16 +19,27 @@ type HistoryProps = {
   refreshKey?: number;
 };
 
-export default function History({ selectedSessionId, onSelectSession, onStartNewChat,
+export default function History({ machineCode, selectedSessionId, onSelectSession, onStartNewChat,
   onDeleteSession, onHistoryRefresh, pendingSessions, unreadAnswers, refreshKey = 0 }: HistoryProps) {
   const [pinError, setPinError] = useState("");
+  const [canDelete, setCanDelete] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [collapsedDates, setCollapsedDates] = useState<Set<string>>(() => new Set());
   const [now, setNow] = useState(() => Date.now());
   const listRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
-  const { historyItems, isLoading, hasMore, error, loadMore } = useHistoryPanel({ selectedSessionId, refreshKey });
+  const { historyItems, isLoading, hasMore, error, loadMore } = useHistoryPanel({ machineCode, selectedSessionId, refreshKey });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    canDeleteHistory(controller.signal).then(allowed => {
+      if (!controller.signal.aborted) setCanDelete(allowed);
+    }).catch(() => {
+      if (!controller.signal.aborted) setCanDelete(false);
+    });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -76,7 +88,7 @@ export default function History({ selectedSessionId, onSelectSession, onStartNew
       </button>
       <div className={styles.headerRow}>
         <h2 className={styles.historyTitle}>질문 이력</h2>
-        <button ref={searchButtonRef} type="button" className={styles.searchButton} onClick={() => setIsSearchOpen(true)} aria-label="질문 이력 검색" aria-haspopup="dialog">
+        <button ref={searchButtonRef} type="button" className={styles.searchButton} disabled={!machineCode} onClick={() => setIsSearchOpen(true)} aria-label="질문 이력 검색" aria-haspopup="dialog">
           <Search size={18} aria-hidden="true" />
         </button>
       </div>
@@ -105,13 +117,14 @@ export default function History({ selectedSessionId, onSelectSession, onStartNew
               </h3>
               <div id={listId} hidden={isCollapsed}>
                 {items.map(item => (
-                  <HistoryCard unread={unreadAnswers.has(item.id)} generating={pendingSessions.has(item.id)} key={item.id} item={item} onSelect={() => onSelectSession(item.id, item)} onDelete={handleDeleteChat} onPin={handlePin} />
+                  <HistoryCard unread={unreadAnswers.has(item.id)} generating={pendingSessions.has(item.id)} key={item.id} item={item} onSelect={() => onSelectSession(item.id, item)} onDelete={canDelete ? handleDeleteChat : undefined} onPin={handlePin} />
                 ))}
               </div>
             </section>
           );
         })}
-        {!isLoading && !error && historyItems.length === 0 && <p className={styles.emptyHistoryText}>질문 이력이 없습니다.</p>}
+        {!machineCode ? <p className={styles.emptyHistoryText}>장비를 선택하면 질문 이력이 표시됩니다.</p>
+          : !isLoading && !error && historyItems.length === 0 && <p className={styles.emptyHistoryText}>질문 이력이 없습니다.</p>}
         <div ref={moreRef} className={styles.loadMore}>
           {isLoading ? <span role="status">불러오는 중…</span> : error ? (
             <div role="alert">{error}<button type="button" onClick={() => void loadMore()}>다시 시도</button></div>
@@ -119,7 +132,7 @@ export default function History({ selectedSessionId, onSelectSession, onStartNew
             : historyItems.length > 0 ? <span>모든 이력을 확인했습니다.</span> : null}
         </div>
       </div>
-      {isSearchOpen && <HistorySearch onClose={closeSearch} onSelect={item => { onSelectSession(item.id, item); closeSearch(); }} />}
+      {isSearchOpen && machineCode && <HistorySearch machineCode={machineCode} onClose={closeSearch} onSelect={item => { onSelectSession(item.id, item); closeSearch(); }} />}
     </div>
   );
 }

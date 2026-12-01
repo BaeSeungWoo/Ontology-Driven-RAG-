@@ -32,7 +32,7 @@ type HistoryCardProps = {
   unread: boolean;
   item: HistoryItem;
   onSelect: (chatId: number) => void;
-  onDelete: (chatId: number) => Promise<void>;
+  onDelete?: (chatId: number) => Promise<void>;
   onPin: (item: HistoryItem) => Promise<void>;
 };
 
@@ -94,7 +94,7 @@ export default function HistoryCard({ item, generating, unread, onSelect, onDele
   };
 
   const handleConfirmDelete = async () => {
-    await onDelete(item.id);
+    await onDelete?.(item.id);
     setIsDeleteConfirmOpen(false);
   };
 
@@ -133,7 +133,7 @@ export default function HistoryCard({ item, generating, unread, onSelect, onDele
         }}>
         {item.isPinned ? <PinOff size={14} /> : <Pin size={14} />}
       </button>
-      <button
+      {onDelete && <button
         type="button"
         className={styles.cardDeleteButton}
         disabled={generating}
@@ -142,7 +142,7 @@ export default function HistoryCard({ item, generating, unread, onSelect, onDele
         onClick={handleDeleteClick}
       >
         <span aria-hidden="true">×</span>
-      </button>
+      </button>}
       {generating && <LoaderCircle size={14} className={styles.generatingSpinner} role="img" aria-label="답변 생성 중" />}
       {!generating && unread && <span className={styles.completionDot} role="img" aria-label="확인하지 않은 답변" title="답변 완료" />}
       <p ref={titleRef} className={styles.cardTitle}><span>{item.title}</span></p>
@@ -161,7 +161,7 @@ export default function HistoryCard({ item, generating, unread, onSelect, onDele
         </div>, document.body
       )}
 
-      {isDeleteConfirmOpen && (
+      {onDelete && isDeleteConfirmOpen && (
         <div
           className={styles.modalBackdrop}
           role="presentation"
