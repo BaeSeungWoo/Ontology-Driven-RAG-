@@ -5,11 +5,13 @@ import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import styles from "./pageTabs.module.css";
 
-const PAGE_TABS = [
+const PAGE_TABS = ([
   { href: "/chat", label: "Ontology-RAG Driven CNC assistant" },
   { href: "/cms", label: "AI 데일리 생산 리포트" },
   { href: "/mes", label: "AI 데일리 경영 리포트" },
-] as const;
+] as const).filter((tab) =>
+  process.env.NEXT_PUBLIC_SHOW_DAILY_REPORTS !== "false" || (tab.href !== "/cms" && tab.href !== "/mes")
+);
 
 export default function PageTabs() {
   const pathname = usePathname();
