@@ -15,7 +15,8 @@ const FEEDBACK_OPTIONS = [
   { value: "평가", icon: MessageSquareText },
 ] as const;
 
-export default function HistorySearch({ onClose, onSelect }: {
+export default function HistorySearch({ machineCode, onClose, onSelect }: {
+  machineCode: string;
   onClose: () => void;
   onSelect: (item: HistoryItem) => void;
 }) {
@@ -39,7 +40,7 @@ export default function HistorySearch({ onClose, onSelect }: {
 
   useEffect(() => {
     let active = true;
-    searchHistory(mode, feedback).then(rows => {
+    searchHistory(mode, feedback, machineCode).then(rows => {
       if (active) setItems(rows);
     }).catch(() => {
       if (active) setError("검색할 이력을 불러오지 못했습니다.");
@@ -47,7 +48,7 @@ export default function HistorySearch({ onClose, onSelect }: {
       if (active) setIsLoading(false);
     });
     return () => { active = false; };
-  }, [retry, mode, feedback]);
+  }, [retry, mode, feedback, machineCode]);
 
   const keyword = query.trim().toLocaleLowerCase();
   const results = items.filter(item =>

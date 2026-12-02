@@ -1,14 +1,17 @@
 .headerControls {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
+}
+
+.questionerGroup {
+  width: 200px;
+  min-width: 0;
 }
 
 .questionerField {
   position: relative;
-  width: 200px;
-  min-width: 0;
 }
 
 .questionerLabel {
@@ -100,9 +103,8 @@
 }
 
 @media (max-width: 600px) {
-  .questionerField {
-    flex: 1;
-    width: 100%;
+  .questionerGroup {
+    flex: 1 0 140px;
   }
 }
 

@@ -6,15 +6,13 @@ import styles from "./promptSetting.module.css";
 type MachineInfoPanelProps = {
   machineCode: string | null;
   machineInfo: MachineInfo | null;
-  isMainServer: boolean;
 };
 
 export default function MachineInfoPanel({
   machineCode,
   machineInfo,
-  isMainServer,
 }: MachineInfoPanelProps) {
-  const machineName = machineInfo?.machine_name ?? (isMainServer ? "전체 장비" : "장비 미확인");
+  const machineName = machineInfo?.machine_name ?? (machineCode === "ALL" ? "전체 장비" : "장비 미확인");
   const machineCodeText = machineCode ?? "-";
   const machineSpec = machineInfo
     ? `${machineInfo.machine_maker} / ${machineInfo.machine_ver} / ${machineInfo.machine_controller}`

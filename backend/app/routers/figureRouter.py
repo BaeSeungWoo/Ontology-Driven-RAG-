@@ -1,6 +1,5 @@
 import base64
 import json
-import os
 from pathlib import Path
 from typing import Literal
 
@@ -11,8 +10,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app.database import database
 from app.routers.documentRouter import DEFAULT_ASSET_ROOT
-from app.factories.machines import load_machine_info
-from app.security.validate_code import resolve_request_code, validate_code
+from app.factories.machines import request_factory
+from app.security.validate_code import validate_code
 
 figureRouter = APIRouter(prefix="/api/figures", tags=["figures"])
 
@@ -31,11 +30,10 @@ class FigureRequest(BaseModel):
 
 
 def load_figure(req: FigureRequest, request: Request):
-    ctx = resolve_request_code(request, load_machine_info(request), {os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")})
     session_id = database.getSessionIdByMessageId(req.message_id)
     if session_id is None:
         raise HTTPException(404, "답변을 찾을 수 없습니다.")
-    validate_code(ctx, database.getChatSessionInfo(session_id))
+    validate_code(request_factory(request), database.getChatSessionInfo(session_id))
     rows = database.getChatMessagesBySession(session_id)
     row = next((row for row in rows if row[0] == req.message_id and row[2] == "assistant"), None)
     if row is None:

@@ -6,20 +6,15 @@ export async function authorizeLadderRead(request: Request, requestedCode: unkno
   return authorizeMachine(request, requestedCode);
 }
 
-// Default machine access uses the same IP scope as the remote chat API.
 export async function authorizeMachine(request: Request, requestedCode: unknown): Promise<string | Response> {
   const code = typeof requestedCode === "string" ? requestedCode.trim() : "";
   if (!/^[A-Za-z0-9_-]+$/.test(code) || code === "ALL") {
     return Response.json({ detail: "조회할 장비를 선택하세요." }, { status: 422 });
   }
   const base = (process.env.NEXT_PUBLIC_API_URL || process.env.API_PROXY_TARGET || "http://127.0.0.1:8000").replace(/\/+$/, "");
-  // Next sets X-Forwarded-For from the incoming socket. For a browser on the same
-  // PC, omit loopback so the backend sees this frontend PC's network address.
-  const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0].trim().replace(/^::ffff:/, "");
   const headers: Record<string, string> = {};
   const factoryId = request.headers.get("X-Factory-Id");
   if (factoryId) headers["X-Factory-Id"] = factoryId;
-  if (clientIp && clientIp !== "::1" && !clientIp.startsWith("127.")) headers["X-Forwarded-For"] = clientIp;
   try {
     const response = await fetch(`${base}/api/prompts/machines`, {
       headers, cache: "no-store", signal: AbortSignal.any([request.signal, AbortSignal.timeout(5000)]),

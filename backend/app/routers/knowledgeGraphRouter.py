@@ -2,7 +2,6 @@
 import asyncio
 import json
 import logging
-import os
 import re
 from functools import lru_cache
 
@@ -21,7 +20,7 @@ from app.core.memory_manager import completed_history
 from app.database import database
 from app.factories.machines import load_machine_info, request_factory
 from app.routers.explanation_stream import explanation_response
-from app.security.validate_code import resolve_request_code, validate_code
+from app.security.validate_code import validate_code
 
 
 knowledgeGraphRouter = APIRouter(prefix="/api/knowledge-graph", tags=["knowledge-graph"])
@@ -50,13 +49,10 @@ def restore_graph_query(question, model_key, history):
 
 
 def load_question(message_id: int, request: Request) -> tuple[str, str, str, str]:
-    ctx = resolve_request_code(
-        request, load_machine_info(request), {os.getenv("MAIN_SERVER_URL", "MSSQL_HOST")},
-    )
     session_id = database.getSessionIdByMessageId(message_id)
     if session_id is None:
         raise HTTPException(404, "선택한 답변을 찾을 수 없습니다.")
-    machine = validate_code(ctx, database.getChatSessionInfo(session_id))
+    machine = validate_code(request_factory(request), database.getChatSessionInfo(session_id))
     question = None
     rows = database.getChatMessagesBySession(session_id)
     for pos, row in enumerate(rows):

@@ -58,7 +58,7 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
   const [promptNo, setPromptNo] = useState<number | null>(null);
   const [selectedLlmMode, setSelectedLlmMode] = useState<LlmMode>("rag");
   const [selectedSessionId, setSelectedSessionId] = useState<number | null>(null);
-  const { factoryId, setFactoryId, personaType: selectedPersonaType, setPersonaType: setSelectedPersonaType, machineCode: selectedMachineCode, setMachineCode: setSelectedMachineCode, status: machineStatus, selectionStatus, selectionError, refreshMachines, machines, llmModel: selectedLlmModel, setLlmModel: setSelectedLlmModel } = useMachine();
+  const { factoryId, setFactoryId, personaType: selectedPersonaType, setPersonaType: setSelectedPersonaType, machineCode: selectedMachineCode, setMachineCode: setSelectedMachineCode, selectMachine, status: machineStatus, selectionStatus, selectionError, refreshMachines, machines, llmModel: selectedLlmModel, setLlmModel: setSelectedLlmModel } = useMachine();
   const [messageJump, setMessageJump] = useState<{ messageId: number } | null>(null);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [composerEpoch, setComposerEpoch] = useState(0);
@@ -322,6 +322,10 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
     <div className={`${styles.chatPage} tw-chat-page`}>
       <AppHeader onStartNewChat={resetToNewSession}>
         <div className={styles.headerSettings}>
+          <p className={styles.releaseNotice}>
+            <span>베타버전</span>
+            <span>정식배포 12월31일</span>
+          </p>
           <FactorySelect disabled={isSessionLoading || isSettingsOpen} onChange={factory => {
             resetToNewSession();
             setRecommendationsEnabled(true);
@@ -337,8 +341,8 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
             machineSelectionDisabled={isSessionLoading}
             onSelectMachineCode={code => {
               if (isSessionLoading || !machines.some(machine => machine.machine_code === code && machine.can_select)) return;
-              resetToNewSession();
-              setSelectedMachineCode(code);
+              if (code !== selectedMachineCode) resetToNewSession();
+              selectMachine(code);
             }}
             onOpen={handleSettingsOpen}
             onClose={handleSettingsClose}
@@ -360,7 +364,8 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
             className={styles.chatHistoryPane}
           >
             <History
-              key={factoryId}
+              key={JSON.stringify([factoryId, selectedMachine?.machine_code])}
+              machineCode={selectedMachine?.machine_code}
               selectedSessionId={selectedSessionId}
               onSelectSession={handleSelectSession}
               onStartNewChat={resetToNewSession}

@@ -22,7 +22,6 @@ type PromptListLegacyResponse =
       rows: PromptListLegacyItem[];
       machine_code: string | null;
       machine_info: MachineInfo | null;
-      is_main_server: boolean;
     };
 
 const toPromptSelectableRows = (
@@ -50,7 +49,6 @@ export async function getPromptList(machineCode?: string): Promise<PromptListRes
       rows: toPromptSelectableRows(payload),
       machineCode: null,
       machineInfo: null,
-      isMainServer: false,
     };
   }
 
@@ -58,7 +56,6 @@ export async function getPromptList(machineCode?: string): Promise<PromptListRes
     rows: toPromptSelectableRows(payload.rows),
     machineCode: payload.machine_code,
     machineInfo: payload.machine_info,
-    isMainServer: payload.is_main_server,
   };
 }
 

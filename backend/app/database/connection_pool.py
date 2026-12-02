@@ -307,9 +307,7 @@ def initialize_connection_pool(pool_name="default"):
     username = os.getenv("MSSQL_USERNAME")
     password = os.getenv("MSSQL_PASSWORD")
     database = os.getenv("MSSQL_DATABASE")
-    if pool_name == "secondary":
-        database = os.getenv("MSSQL_SECONDARY_DATABASE")
-    elif pool_name == "third":
+    if pool_name == "third":
         database = os.getenv("MSSQL_THIRD_DATABASE")
     elif pool_name == "forth":
         database = os.getenv("MSSQL_FORTH_DATABASE")
