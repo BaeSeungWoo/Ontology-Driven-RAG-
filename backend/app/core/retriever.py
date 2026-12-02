@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 from pathlib import Path
 
@@ -16,6 +16,7 @@ from app.embeddings import load_embeddings, ColpaliEmbedder
 from app.factories.config import Config
 from app.core.bm25_tokenizer import tokenize_for_bm25
 from app.core.ladder_linker import LadderLinker
+from app.core.manual_query import PARAMETER_TERM
 
 from pipeline.ingestion.kg_utils import match_entities, expand_bfs
 
@@ -34,6 +35,147 @@ class RetrievalResult:
 
 def _content_key(document: str) -> str:
     return re.sub(r"\s+", " ", document).strip().lower()
+
+
+def _manual_section_name(metadata):
+    return (metadata.get("section_title") or "").rsplit(">", 1)[-1].strip().casefold()
+
+
+CONTENTS_SECTIONS = {"목차", "차례", "contents", "table of contents"}
+INDEX_SECTIONS = {"색인", "index"}
+
+
+def _manual_topic_words(text):
+    text = re.sub(r"서보\s*(?:모터)?|\bservo\s+motors?\b", " servo ", text, flags=re.I)
+    text = PARAMETER_TERM.sub(" ", text)
+    return set(tokenize_for_bm25(text)) - {
+        "관련", "설정", "알려줘", "알려", "설명해줘", "설명해", "주세요", "방법", "어떻게",
+        "매뉴얼", "매뉴얼에서", "설명서", "절차", "what", "is", "how", "to", "a", "the",
+    }
+
+
+def _manual_section_from_contents(pdf, topic, contents):
+    outline = pdf.get_toc()
+    compact_contents = re.sub(r"\s+", "", contents).casefold()
+    matches = []
+    for index, (level, title, page) in enumerate(outline):
+        title = title.strip()
+        section = re.match(r"\d+(?:\.\d+)+", title)
+        overlap = topic & _manual_topic_words(title[section.end():] if section else title)
+        if not 1 <= page <= len(pdf) or not overlap:
+            continue
+        compact_title = re.sub(r"\s+", "", title).casefold()
+        listed = (re.search(rf"(?<![\d.]){re.escape(section[0])}(?![\d.])", contents) if section
+                  else compact_title and compact_title in compact_contents)
+        if listed:
+            end, next_title = next(((start, adjacent) for depth, adjacent, start in outline[index + 1:]
+                                    if depth <= level and page <= start <= len(pdf)), (len(pdf) + 1, ""))
+            matches.append((len(overlap), page, end, title, section[0] if section else "", next_title))
+    if matches:
+        return max(matches, key=lambda match: (match[0], -match[1]))[1:]
+    return None
+
+
+def _search_manual_section(pdf, topic, target):
+    first, end, title, section, next_title = target
+    opening = pdf[first - 1].get_text(sort=True)
+    title_words = _manual_topic_words(title.removeprefix(section))
+    heading = next((line for line in opening.splitlines() if (
+        re.match(rf"\s*{re.escape(section)}\s+\S", line)
+        and _manual_topic_words(line.lstrip().removeprefix(section)) & title_words
+        if section else _content_key(line) == _content_key(title)
+    )), None)
+    if not heading:
+        return None
+    opening = opening.split(heading, 1)[1].lstrip()
+    if end == first:
+        boundary = next((line for line in opening.splitlines() if _content_key(line) == _content_key(next_title)), None)
+        if boundary is None:
+            return None
+        opening = opening.split(boundary, 1)[0].rstrip()
+    pages = [(page, opening if page == first else pdf[page - 1].get_text(sort=True).strip())
+             for page in range(first, max(first + 1, end))]
+    # A window keeps adjacent definitions and conditions together, while the
+    # question's matching terms determine which part of the section to read.
+    matches = [topic & _manual_topic_words(body) for _, body in pages]
+    windows = [i for i, (_, body) in enumerate(pages) if body]
+    if not windows:
+        return None
+    start = max(windows, key=lambda i: (len(set().union(*matches[i:i + 3])), len(matches[i])))
+    selected = [(page, body) for page, body in pages[start:start + 3] if body]
+    text = "\n\n".join(f"[PDF {page}쪽]\n{body}" for page, body in selected if body)
+    return selected[0][0], selected[-1][0], text
+
+
+def _resolve_contents(items, query, config, machine):
+    from app.core.document_action import catalog_for, pdf_path
+    from app.factories.machines import DATA_ROOT
+    from pipeline.ingestion.prepared_documents import document_key
+    import pymupdf
+
+    topic = _manual_topic_words(query)
+    catalog = catalog_for(machine)
+    documents = {}
+    for item in items:
+        if _manual_section_name(item.metadata) in CONTENTS_SECTIONS:
+            source = item.metadata.get("source_doc_name")
+            if source:
+                documents.setdefault(source, []).append(item)
+    for source, candidates in documents.items():
+        names = [name for name in catalog if document_key(name) == document_key(source)]
+        path = pdf_path(names[0], DATA_ROOT, config.id, catalog) if len(names) == 1 else None
+        if path is None:
+            continue
+        try:
+            with pymupdf.open(path) as pdf:
+                visited = set()
+                for item in candidates:
+                    target = _manual_section_from_contents(pdf, topic, item.text)
+                    if target is None or target in visited:
+                        continue
+                    visited.add(target)
+                    result = _search_manual_section(pdf, topic, target)
+                    if result is None:
+                        continue
+                    first, last, item.text = result
+                    item.metadata = {**item.metadata, "section_title": target[2], "page_range": f"{first}-{last}",
+                                     "container_type": "texts", "asset_path": "", "context_scope": "pdf_page"}
+                    item.extra["contents_section"] = target[3]
+        except (OSError, RuntimeError, ValueError, pymupdf.FileDataError):
+            # A missing or unreadable PDF must leave ordinary search usable.
+            continue
+    return [item for item in items if _manual_section_name(item.metadata) not in CONTENTS_SECTIONS | INDEX_SECTIONS]
+
+
+def _focus_parameter_range(items, query):
+    ranges = set(re.findall(r"(?:파라미터|파라메[터타]|매개변수|parameters?)\s*(?:No\.?\s*)?(\d+)\s*[~～–-]\s*(\d+)", query, re.I))
+    if len(ranges) != 1:
+        return items
+    first, last = map(int, ranges.pop())
+    if last < first:
+        return items
+    focused = []
+    has_definition = False
+    for item in items:
+        if item.metadata.get("context_scope") == "pdf_page":
+            sections = []
+            for page, body in re.findall(r"\[PDF (\d+)쪽\]\n(.*?)(?=\n\n\[PDF |\Z)", item.text, re.S):
+                headings = list(re.finditer(r"(?m)^[ \t]*(\d+)[ \t]{2,}\S", body))
+                for i, heading in enumerate(headings):
+                    if int(heading[1]) != first:
+                        continue
+                    end = i + last - first + 1
+                    # Require both the full run of headings and the next entry boundary.
+                    if end >= len(headings) or any(int(h[1]) != first + j for j, h in enumerate(headings[i:end])):
+                        continue
+                    sections.append(f"[PDF {page}쪽]\n{body[heading.start():headings[end].start()].strip()}")
+            if sections:
+                focused.append(replace(item, text="\n\n".join(sections)))
+                has_definition = True
+                continue
+        if re.search(rf"(?<!\d){first}\s*[~～–-]\s*{last}(?!\d)", item.text):
+            focused.append(item)
+    return focused if has_definition else items
 
 def _deduplicate_items(items: list[RetrievalItem], top_k: int) -> list[RetrievalItem]:
     selected = []
@@ -257,7 +399,9 @@ class BaseRetriever(ABC):
                     f"[절: {safe_meta.get('section_title', '')}; 페이지: {safe_meta.get('page_range', '')}]\n"
                     if container_type == "pictures" else "")
             page = f" · PDF {safe_meta['page_range']}쪽" if item.extra.get("manual_scope") and safe_meta.get("page_range") else ""
-            context_parts.append(f"[chunk:{index}]\n[문서: {source}{page}]\n{kind}{item.text}")
+            scope = item.extra.get("manual_scope")
+            manual = f" · {scope} 매뉴얼" if scope else ""
+            context_parts.append(f"[chunk:{index}]\n[문서: {source}{page}{manual}]\n{kind}{item.text}")
 
             chunks.append({
                 "index": index,
@@ -338,12 +482,13 @@ class ChromaRetriever(BaseRetriever):
         docs = machine.get("document")
         docs = docs if isinstance(docs, dict) else {}
         controller = re.search(r"컨트롤러|제어기|CNC|FANUC|화낙", query, re.I)
+        parameter_query = PARAMETER_TERM.search(query)
         group = "controller" if controller else "manual"
         if re.search(r"보수\s*(?:매뉴얼|메뉴얼|설명서)", query):
             purpose = "maintenance"
         elif re.search(r"(?:장비|기계)\s*(?:매뉴얼|메뉴얼|설명서|파라미터)", query):
             group, purpose = "manual", "any"
-        elif re.search(r"파라미터|파라메[터타]|매개변수|parameter", query, re.I):
+        elif parameter_query:
             group, purpose = "controller", "parameter"
         elif re.search(r"조작|운전\s*순서", query):
             purpose = "operation"
@@ -355,25 +500,49 @@ class ChromaRetriever(BaseRetriever):
             if not source_files:
                 return RetrievalResult(items=[], context="")
             filenames = source_files
-        vector_items = self._vector_search(query, machine_code, candidate_k, filenames)
+        scoped_parameter = parameter_query and purpose in ("parameter", "any") and source_files is None
         note = ""
         label = ""
-        if source_files is None and filenames and vector_items:
-            label = "컨트롤러" if group == "controller" else "장비"
-            if purpose == "parameter":
-                label += " 파라미터"
-            note = (f"{machine['machine_name']} ({machine['machine_controller']} {machine['machine_ver']}) "
-                    f"{label} 매뉴얼 기준임을 밝히고, 본문이 뒷받침하는 내용만 인용하세요.")
-        elif source_files is None and filenames:
-            note = "지정한 매뉴얼의 검색 근거가 없어 다른 문서를 검색했습니다. 실제 문서의 종류와 출처를 명시하세요."
-            filenames = []
-            vector_items = self._vector_search(query, machine_code, candidate_k)
+        def ranked_hits(files, vector_items):
+            if self.use_bm25:
+                return self._rrf_merge(vector_items, self._bm25_search(query, machine_code, candidate_k, files))
+            return vector_items
 
-        if self.use_bm25:
-            bm25_items = self._bm25_search(query, machine_code, candidate_k, filenames)
-            merged_items = self._rrf_merge(vector_items, bm25_items)
+        if scoped_parameter and docs:
+            from pipeline.ingestion.machine_resolver import machine_documents
+            books = machine_documents(machine, "manual")
+            parameter_books = [doc["filename"] for doc in docs.get("controller", [])
+                               if isinstance(doc, dict) and doc.get("manual_type") == "parameter"]
+            controller_books = parameter_books or machine_documents(machine, "controller")
+            explicit_controller = re.search(r"(?:컨트롤러|제어기|CNC|FANUC|화낙)\s*(?:매뉴얼|메뉴얼|설명서)", query, re.I)
+            groups = []
+            if (group == "controller" or explicit_controller) and controller_books:
+                controller_label = "컨트롤러 파라미터" if parameter_books else "컨트롤러"
+                groups.append((controller_label, controller_books))
+            if books and (group == "manual" or not explicit_controller):
+                groups.append(("장비", books))
+            merged_items = []
+            for scope, files in groups:
+                hits = self._vector_search(query, machine_code, candidate_k, files)
+                merged_items.extend({**hit, "manual_scope": scope} for hit in ranked_hits(files, hits))
+            filenames = parameter_books
+            note = ("검색 후보는 관련성이 검증되지 않았다. 장비 이름이나 축 이름만 같은 페이지는 제외한다. "
+                    "질문의 기능을 직접 설명하는 문서만 인용한다. 같은 기능에 대한 장비별 추가 조건이 "
+                    "명시됐을 때만 컨트롤러 설명 뒤에 그 조건을 보충한다. "
+                    "사용자 의도가 모호하고 출처 선택에 따라 답이 달라질 때만 각 매뉴얼의 관련 내용을 "
+                    "인용과 함께 한 줄씩 소개하고 어느 설명을 원하는지 물으세요.")
         else:
-            merged_items = vector_items
+            vector_items = self._vector_search(query, machine_code, candidate_k, filenames)
+            if source_files is None and filenames:
+                if vector_items:
+                    label = "컨트롤러" if group == "controller" else "장비"
+                    note = (f"{machine['machine_name']} ({machine['machine_controller']} {machine['machine_ver']}) "
+                            f"{label} 매뉴얼 기준임을 밝히고, 본문이 뒷받침하는 내용만 인용하세요.")
+                else:
+                    note = "지정한 매뉴얼의 검색 근거가 없어 다른 문서를 검색했습니다. 실제 문서의 종류와 출처를 명시하세요."
+                    filenames = []
+                    vector_items = self._vector_search(query, machine_code, candidate_k)
+            merged_items = ranked_hits(filenames, vector_items)
 
         raw_items: list[RetrievalItem] = []
         for item in merged_items:
@@ -384,7 +553,7 @@ class ChromaRetriever(BaseRetriever):
                     score=item.get("similarity"),
                     metadata=item.get("metadata", {}),
                     extra={
-                        **({"manual_scope": label} if label else {}),
+                        **({"manual_scope": scope} if (scope := item.get("manual_scope", label)) else {}),
                         "distance": item.get("distance"),
                         "similarity": item.get("similarity"),
                         "vector_rank": item.get("vector_rank"),
@@ -395,11 +564,36 @@ class ChromaRetriever(BaseRetriever):
                 )
             )
 
+        if any(_manual_section_name(item.metadata) in CONTENTS_SECTIONS | INDEX_SECTIONS for item in raw_items):
+            raw_items = _resolve_contents(raw_items, query, self.config, machine)
         items = _deduplicate_items(raw_items, top_k)
+        if scoped_parameter and top_k > 1 and len(items) == top_k and all(
+            item.extra.get("manual_scope", "").startswith("컨트롤러") for item in items
+        ):
+            controller_texts = {_content_key(item.text) for item in items}
+            supplement = next((item for item in raw_items if item.extra.get("manual_scope") == "장비"
+                               and _content_key(item.text) not in controller_texts), None)
+            if supplement is not None:
+                items[-1] = supplement
+        elif not scoped_parameter and top_k > 1 and len(items) == top_k and not any(
+            "contents_section" in item.extra for item in items
+        ):
+            # Section evidence can rank below the general search even after we
+            # have verified the heading and searched its body.
+            selected_texts = {_content_key(item.text) for item in items}
+            section_hit = next((item for item in raw_items if "contents_section" in item.extra
+                                and _content_key(item.text) not in selected_texts), None)
+            if section_hit is not None:
+                items[-1] = section_hit
         if filenames and purpose == "parameter":
             # Indexed tables and illustrations can omit the bit number or the conditions beside them.
             import pymupdf
             from app.factories.machines import DATA_ROOT
+            matched_sections = {}
+            if scoped_parameter and len(_manual_topic_words(query)) == 1 and not re.search(r"\d{3,}", query):
+                for item in items:
+                    if section := item.extra.get("contents_section"):
+                        matched_sections.setdefault(item.metadata["source_doc_name"], set()).add(section)
             for filename in filenames:
                 path = DATA_ROOT / self.config.id / "inputs/originPDF/controller" / Path(filename).name
                 if not path.is_file():
@@ -407,13 +601,40 @@ class ChromaRetriever(BaseRetriever):
                 with pymupdf.open(path) as pdf:
                     for hit in items:
                         meta = hit.metadata
-                        page = re.fullmatch(r"(\d+)(?:-\1)?", str(meta.get("page_range", "")))
-                        if meta.get("source_doc_name") != path.stem or not page or not 1 <= int(page[1]) <= len(pdf):
+                        page = re.fullmatch(r"(\d+)(?:-(\d+))?", str(meta.get("page_range", "")))
+                        if meta.get("source_doc_name") != path.stem or not page:
                             continue
-                        body = pdf[int(page[1]) - 1].get_text(sort=True).strip()
-                        if body:
-                            hit.text = body
-                            hit.metadata = {**meta, "container_type": "texts", "asset_path": "", "context_scope": "pdf_page"}
+                        first, last = int(page[1]), int(page[2] or page[1])
+                        # Keep long sections as ranked excerpts to fit the answer context.
+                        if not 1 <= first <= last <= len(pdf) or last - first > 2:
+                            continue
+                        if meta.get("context_scope") != "pdf_page":
+                            pages = [pdf[n - 1].get_text(sort=True).strip() for n in range(first, last + 1)]
+                            if not all(pages):
+                                continue
+                            hit.text = "\n\n".join(f"[PDF {n}쪽]\n{body}" for n, body in enumerate(pages, first))
+                        # A bit definition may continue from the previous page before the next number heading.
+                        references = {}
+                        for symbol, number, bit in re.findall(
+                            r"\b([A-Za-z][A-Za-z0-9]*)\s*\(No\.\s*(\d+)#(\d)\)", hit.text
+                        ):
+                            references.setdefault((symbol, bit), set()).add(number)
+                        for (symbol, bit), numbers in references.items():
+                            if len(numbers) == 1:
+                                hit.text = re.sub(
+                                    rf"(?m)^([ \t]*#{bit}[ \t]+{symbol})\b",
+                                    rf"\1 (No.{next(iter(numbers))}#{bit})", hit.text,
+                                )
+                        hit.metadata = {**meta, "container_type": "texts", "asset_path": "", "context_scope": "pdf_page"}
+            if matched_sections:
+                items = [item for item in items if (
+                    item.metadata.get("source_doc_name") not in matched_sections
+                    or _manual_section_name(item.metadata).partition(" ")[0]
+                    in matched_sections[item.metadata["source_doc_name"]]
+                )]
+            if source_files is None:
+                items = _focus_parameter_range(items, query)
+            items = _deduplicate_items(items, top_k)
         return RetrievalResult(items=items, context=note)
 
 class LadderRetriever(ChromaRetriever):

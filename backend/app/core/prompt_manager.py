@@ -1,7 +1,9 @@
 # backend/app/core/prompt_manager.py
 
 import json
+import re
 from pathlib import Path
+from app.core.manual_query import PARAMETER_TERM
 
 ANSWER_SNIPPET_SELECTION = """[답변 스니펫 표현 규칙]
 - 답변 내용과 질문 의도를 판단해 중요한 결론·판단은 SUMMARY, 복사해서 사용할 절차·점검·전달 문구는 ACTION 스니펫으로 표현한다. 제목의 특정 단어로 유형을 결정하지 않는다.
@@ -63,6 +65,8 @@ class PromptManager:
         *,
         rag_rules: dict[str, str] | None = None,
         collect_rules: dict[str, str] | None = None,
+        search_query: str | None = None,
+        manual_selected: bool = False,
     ) -> list:  
         # ======================================================                      
         # system message:
@@ -121,8 +125,14 @@ class PromptManager:
 
         # system 메시지 조립
         system_sections = []
+        parameter_answer = mode == "rag" and PARAMETER_TERM.search(search_query or question)
 
         def add_rule(name: str, default: str):
+            # These general templates require action steps and end-only citations.
+            if parameter_answer and (name.startswith(("사용자 역할 ·", "질문 의도 ·")) or name in {
+                "인용 규칙", "인용 예시", "출력 형식", "답변 스니펫", "그림·래더 인용",
+            }):
+                return
             if collect_rules is not None:
                 collect_rules[name] = default
             content = (rag_rules or {}).get(name, default)
@@ -253,6 +263,35 @@ class PromptManager:
                     "래더 출력 형식보다 이 규칙을 우선하여 매뉴얼 답변만 작성한다. "
                     "무관한 래더 신호를 나열하거나 그 chunk를 인용하지 않는다."
                 )
+        if mode == "rag":
+            system_sections.append(
+                "매뉴얼 답변의 사실·조건·조치는 현재 참고 본문에서 대상과 적용 조건까지 확인되는 것만 쓴다. "
+                "같은 페이지의 다른 항목에 붙은 주의사항을 옮기지 않는다. 특정 조작을 했을 때의 동작을 "
+                "그 조작이 필수라는 지시로 바꾸지 않는다. 명시되지 않은 사항을 질문받으면 "
+                "'제공된 근거에서 확인되지 않습니다'라고 답한다. 요청하지 않은 추측성 보충 설명은 생략한다."
+            )
+        if parameter_answer:
+            system_sections.append(
+                f"질문자의 역할은 {persona_type}이다. 컨트롤러 정의와 장비별 조건을 구분해 쉬운 한국어로 답한다. "
+                "같은 파라미터의 정의가 두 매뉴얼에 있으면 컨트롤러 문서만 인용한다. 장비 문서는 컨트롤러에 없는 "
+                "해당 장비의 조건이나 절차에만 별도로 인용한다. 컨트롤러에서 확인할 수 없는 항목을 장비 문서로 "
+                "설명할 때는 해당 장비 매뉴얼 기준임을 밝힌다. "
+                "질문의 기능에 직접 관련된 주요 항목만 간략히 설명한다. 페이지의 비트를 전부 나열하지 않는다. "
+                "다른 비트가 이동 방향을 결정하면 그 비트의 번호와 방향값도 정의가 확인되는 범위에서 함께 설명한다. "
+                "비트 의미를 묻는 설명 요청에는 기준 문서 한 문장과 Markdown 표 하나로 답변을 끝낸다. "
+                "열은 '번호·기호 | 역할 | 0 | 1 | 적용 조건 | 근거'로 한다. 장비 문서에 같은 기능의 추가 조건이 "
+                "있으면 그 행에 인용하고, 질문과 무관한 장비 문서는 언급하지 않는다. "
+                "0과 1의 정의는 원문에서 짧게 옮기고 근거 칸에 실제 PDF 페이지 숫자와 인용을 붙인다. "
+                "같은 기호의 정의와 명시적 번호 표기를 교차 확인한다. 페이지 첫머리의 비트 설명에 그 아래 새로 시작하는 "
+                "번호를 붙이지 않는다. 해당 번호를 확인할 수 없으면 추측하지 않는다. "
+                "0/1의 의미는 원문 표현을 보존하고, 실제 장비의 현재값은 추정하지 않는다. "
+                "알람의 선행 조건을 보존한다. 적용 조건은 해당 비트의 설명이나 그 비트를 명시한 주석에 있는 "
+                "문구만 조건 칸에 직접 인용하고, 확인되지 않은 조건은 빈칸으로 둔다. 설명에 임의의 참고나 현장 예시를 덧붙이지 않는다. "
+                "앞뒤 비트에 나온 조건을 빌려 쓰지 않는다. 회전축의 제어 유형과 물리적 축 이름을 구분한다. "
+                "설명 요청에는 정의와 조건만 제공한다. 절차를 명시적으로 물었을 때에만 해당 항목의 원문에 "
+                "있는 조치를 설명한다. 인용은 각 항목 바로 뒤에 붙인다. 예: (PDF 12쪽) [chunk:2]. "
+                "대괄호 안에는 chunk:와 실제 근거 번호만 넣는다. 비트마다 전체 번호를 명시하고 번호별로 묶지 않는다."
+            )
         system_content = "\n\n".join(system_sections)
 
         # history 
@@ -268,6 +307,44 @@ class PromptManager:
             user_parts.append(f"[사용자 프롬프트]\n{user_prompt}")
 
         user_parts.append(f"[질문]\n{question}")
+        if manual_selected:
+            user_parts.append("사용자가 이미 고른 항목의 설명만 작성한다. 선택한 항목의 정의·대응 관계 또는 "
+                              "선택한 조작 절차를 원문의 조건 그대로 짧게 풀어 쓰고 각 항목에 [chunk:N]을 붙인다. "
+                              "질문에 없는 관련 파라미터, 운용 예시, 설정 후 조치, 권장 사항을 덧붙이지 않는다. "
+                              "본문이 선택된 항목에 관해 실제로 말한 내용을 설명하면 답변을 끝낸다.")
+        elif parameter_answer and re.search(r"필수|반드시|해야\s*(?:하나요|합니까|하는지)|필요한가요", question):
+            user_parts.append(
+                "[답변 형식: 두 줄]\n"
+                "원문: 질문한 번호에 대해 조치를 요구하는 실제 원문 한 문장과 [chunk:N]. "
+                "그런 문장이 없으면 해당 번호의 정의 한 문장과 [chunk:N].\n"
+                "판정: 원문에 명시된 요구사항과 적용 조건. 원문에 요구사항이 없으면 "
+                "‘해당 조치가 필수인지는 제공된 근거에서 확인되지 않습니다.’로 끝낸다.\n"
+                "위 두 줄만 작성한다. 추정, 일반적인 작동 방식, 추가 점검 및 조언은 쓰지 않는다."
+            )
+        elif parameter_answer:
+            wants_both = re.search(r"(?:함께|둘\s*다|모두|같이|각각)\s*(?:설명|알려|정리|보여|비교)", question)
+            clarify = (
+                "컨트롤러와 장비 문서가 서로 다른 목적을 설명하고 사용자가 어느 것을 원하는지에 따라 "
+                "답이 달라지면 제목 없이 다음 세 줄만 쓴다.\n"
+                "컨트롤러 매뉴얼: 원문에서 확인한 기능 하나 (PDF 쪽) [chunk:N]\n"
+                "장비 매뉴얼: 원문에서 확인한 기능 하나 (PDF 쪽) [chunk:M]\n"
+                "확인하려는 것은 첫 번째 기능인가요, 아니면 두 번째 기능인가요?\n"
+                "기능명·쪽수·인용 번호는 실제 본문으로 채운다. 원문에 없는 저장·실시간 적용·전원 유지에 관한 "
+                "설명은 생략한다. 이 세 줄을 쓰면 답변을 마친다.\n"
+            )
+            user_parts.append(
+                "[이번 답변 작성 형식]\n"
+                + ("사용자가 함께 설명해 달라고 한 항목을 모두 직접 답한다.\n" if wants_both else clarify)
+                + "두 근거가 하나의 목적에 대한 정의와 적용 방법으로 서로 보완되거나 사용자가 양쪽 설명을 "
+                "요청하면 컨트롤러 정의를 먼저, 장비별 내용을 이어서 각각 인용하고 마친다. 한쪽만 직접 관련되면 "
+                "그 근거만 사용한다. 원문에 없는 저장 여부나 실제 설정값을 추정하지 않는다.\n"
+                "직접 답변 중 개별 비트의 의미를 설명할 때에만 아래 표를 사용한다. "
+                "질문의 기능과 직접 연결된 비트와 그 비트가 참조하는 방향 비트를 포함한다. "
+                "각 행은 같은 비트의 원문에 한정한다. 장비 현재 설정값은 추정하지 않는다. "
+                "요청하지 않은 조치나 일반 주의사항을 덧붙이지 않고 마지막 근거 칸에서 끝낸다.\n"
+                "| 번호·기호 | 역할 | 0 | 1 | 원문에 명시된 조건 | PDF 쪽 및 [chunk:N] |\n"
+                "|---|---|---|---|---|---|"
+            )
 
         user_content = "\n\n".join(user_parts)
 

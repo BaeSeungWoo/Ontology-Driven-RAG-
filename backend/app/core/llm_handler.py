@@ -4,8 +4,9 @@ import os
 import json
 import httpx
 import base64
+from functools import cached_property
 from pathlib import Path
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, OpenAI
 from google import genai
 from google.genai import types
 
@@ -47,6 +48,17 @@ class OpenAILLM(BaseLLM):
         self.model       = cfg.model_name
         self.temperature = cfg.temperature
         self.max_tokens  = cfg.max_tokens
+
+    @cached_property
+    def _sync_client(self):
+        return OpenAI(api_key=self.client.api_key, base_url=self.client.base_url, timeout=LLM_TIMEOUT)
+
+    def invoke(self, messages: list) -> str:
+        response = self._sync_client.chat.completions.create(
+            model=self.model, messages=messages, stream=False,
+            temperature=self.temperature, max_tokens=self.max_tokens,
+        )
+        return response.choices[0].message.content or ""
 
     async def astream(self, messages: list):
         stream = await self.client.chat.completions.create(

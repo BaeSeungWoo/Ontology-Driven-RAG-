@@ -21,7 +21,8 @@ from app.core.prompt_manager import PromptManager, rag_extra_rules
 from app.core.question_recommendations import InitialQuestionCache
 from app.core.cms_context import build_cms_context, cms_answer_policy
 from app.core.cms_report_chat import answer_demo_report_question
-from app.core.manual_query import manual_query_messages
+from app.core.manual_query import manual_query_messages, selected_manual_question
+from app.core.manual_evidence import verified_manual_answer
 from app.core.memory_manager import MemoryManager, completed_history
 from app.core.judge import judge_triple
 from app.database import database
@@ -121,14 +122,13 @@ class RAGService:
         intent = ({"type": "concept_explanation", "source": "cms"}
                   if mode == "cms" else await self._resolve_intent(question, persona_type))
 
-        if restore_memory and not history:
-            restored_history = self._load_recent_history_from_db(session_id)
-            self.memory_manager.set_history(session_id, restored_history)
-            await self._compress_memory(session_id, force=True)
-            history = self.memory_manager.get_history(session_id)
-        else:
-            await self._compress_memory(session_id)
-            history = self.memory_manager.get_history(session_id)
+        restoring = restore_memory and not history
+        if restoring:
+            history = self._load_recent_history_from_db(session_id)
+            self.memory_manager.set_history(session_id, history)
+        selected = selected_manual_question(question, history) if mode == "rag" else None
+        await self._compress_memory(session_id, force=bool(restoring))
+        history = self.memory_manager.get_history(session_id)
 
         context = ""
         imgs = []
@@ -140,7 +140,7 @@ class RAGService:
             context, imgs, tables, chunks = await build_cms_context(effective_machine_code)
             m_info = self.config.machines.get(effective_machine_code, {})
         if retriever:
-            search_query = await self._manual_search_query(question, history)
+            search_query = selected or await self._manual_search_query(question, history)
             intent = {**intent, "search_query": search_query}
             if mode == "repairHistory":
                 context, imgs, tables, chunks = await retriever.get_context(
@@ -168,12 +168,14 @@ class RAGService:
         # else:
         messages = self.prompt_manager.build(
             prompt_id=prompt_id,
-            question=question,
-            history=history,
+            question=selected or question,
+            history=[] if selected else history,
             context=context,
             mode=mode,
             user_prompt=user_prompt,
             rag_rules=rag_rules,
+            search_query=intent.get("search_query"),
+            manual_selected=bool(selected),
             persona_type=persona_type,
             m_info=m_info,
             intent_type=intent["type"],
@@ -189,9 +191,10 @@ class RAGService:
         if mode == "cms":
             messages[0]["content"] += "\n\n[CMS 응답 규칙]\n" + cms_answer_policy()
 
-        if chunks and chunks[0].get("manual_scope"):
+        scopes = {chunk["manual_scope"] for chunk in chunks if chunk.get("manual_scope")}
+        if len(scopes) == 1:
             rule = (rag_rules or {}).get("매뉴얼 범위", rag_extra_rules()["매뉴얼 범위"])
-            for key, value in {**m_info, "scope": chunks[0]["manual_scope"]}.items():
+            for key, value in {**m_info, "scope": next(iter(scopes))}.items():
                 rule = rule.replace("{" + key + "}", str(value))
             messages[0]["content"] += rule
         return messages, imgs, tables, chunks, intent
@@ -263,6 +266,12 @@ class RAGService:
                 "intent": intent,
             },
         }
+
+        if mode in {"rag", "chroma"}:
+            answer = await verified_manual_answer(self.config, messages, chunks, intent.get("search_query") or question)
+            self.memory_manager.add_turn(session_id, question, answer)
+            yield {"type": "token", "data": answer}
+            return
 
         answer_parts = []
 
@@ -430,8 +439,10 @@ class RAGService:
             effective_machine_code=effective_machine_code,
         )
 
-        answer = await self.llm.ainvoke(messages)
-
+        if mode in {"rag", "chroma"}:
+            answer = await verified_manual_answer(self.config, messages, chunks, intent.get("search_query") or question)
+        else:
+            answer = await self.llm.ainvoke(messages)
         self.memory_manager.add_turn(session_id, question, answer)
         
         return {
@@ -532,7 +543,10 @@ class JudgeRAGService(RAGService):
             m_info=m_info,
         )
 
-        answer = await self.llm.ainvoke(messages)
+        if mode in {"rag", "chroma"}:
+            answer = await verified_manual_answer(self.config, messages, chunks, search_query or question)
+        else:
+            answer = await self.llm.ainvoke(messages)
 
         branch_out: dict[str, Any] = {
             "answer": answer,
