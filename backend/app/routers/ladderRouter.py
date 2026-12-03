@@ -210,7 +210,7 @@ async def explain_ladder(req: LadderExplanationRequest, request: Request):
     from app.factories.config import CONFIGS
     from app.core.llm_handler import OpenAILLM
 
-    question = await run_in_threadpool(load_question, req.message_id, request)
+    question, _, _, _ = await run_in_threadpool(load_question, req.message_id, request)
     if not req.evidence_count:
         return explanation_response(answer="질문 근거와 일치하는 장비 회로를 찾지 못해 원인을 판정할 수 없습니다.")
     context = ladder_context(req)
