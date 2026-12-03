@@ -2,6 +2,8 @@
 import json
 import re
 
+import httpx
+from openai import APIError
 from pydantic import BaseModel
 
 from app.core.graph_answer import ManualCitation, ManualDraft
@@ -13,6 +15,12 @@ class ManualResponse(BaseModel):
     facts: list[ManualDraft]
     incomplete: bool = False
     clarify: bool = False
+
+
+class ManualSections(BaseModel):
+    evidence: list[int]
+    actions: list[int]
+    steps: list[int]
 
 
 class EvidenceReview(BaseModel):
@@ -31,6 +39,7 @@ class ParameterEvidenceReview(EvidenceReview):
 
 MISSING = "질문하신 내용을 제공된 문서 근거에서 확인할 수 없습니다."
 UNVERIFIED = "답변과 문서 근거의 일치를 검증하지 못했습니다."
+PARTIAL = "질문하신 내용 중 나머지는 제공된 문서 근거에서 확인할 수 없습니다."
 
 
 def _json(text):
@@ -56,6 +65,67 @@ def _on_off_rows_supported(sentence, passage, excerpts):
         and any(re.search(r"C0:\s*" + state + r"\s*\|", quote) for quote in excerpts)
         for state in states
     )
+
+
+async def _format_general_manual_answer(config, messages, question, facts, chunks, incomplete):
+    request = [
+        {"role": "system", "content": (
+            "이미 검토된 매뉴얼 문장을 화면에 배치한다. 번호만 분류하고 새 답변을 쓰지 않는다. "
+            "evidence에는 근거를 설명하는 문장, actions에는 현재 질문에 대해 명시된 권장 조치 문장의 번호를 넣는다. "
+            "단순 기능 설명, 사례, 조건은 조치로 분류하지 않는다. 나머지는 핵심 답변이다. "
+            "steps에는 핵심 답변 중 사용자가 요청했고 문장에 순서가 명시된 실제 작업 단계 번호만 넣는다. "
+            "독립된 원인과 점검 항목에 순서를 부여하지 않는다. 해당 항목이 없으면 빈 배열을 반환한다."
+        )},
+        {"role": "user", "content": json.dumps({
+            "question": question, "approved": dict(enumerate(fact.sentence for fact in facts)),
+        }, ensure_ascii=False)},
+    ]
+    layout = ManualSections(evidence=[], actions=[], steps=[])
+    if len(facts) > 1:
+        try:
+            raw, _ = await graph_completion(config, request, ManualSections)
+            layout = ManualSections.model_validate(_json(raw), strict=True)
+        except (ValueError, APIError, httpx.HTTPError):
+            pass
+    evidence_ids, action_ids, step_ids = map(set, (layout.evidence, layout.actions, layout.steps))
+    ambiguous = (evidence_ids & action_ids) | (evidence_ids & step_ids) | (action_ids & step_ids)
+
+    core, evidence, actions = [], [], []
+    step = 0
+    for i, fact in enumerate(facts):
+        if i in ambiguous:
+            core.append(fact.sentence)
+        elif i in action_ids:
+            actions.append(f"- {fact.sentence}")
+        elif i in evidence_ids:
+            evidence.append(fact.sentence)
+        elif i in step_ids:
+            step += 1
+            core.append(f"{step}. {fact.sentence}")
+        else:
+            core.append(fact.sentence)
+    if not core and evidence:
+        core.append(evidence.pop(0))
+
+    if core and "답변 스니펫 표현 규칙" in messages[0]["content"]:
+        if step and step == len(core):
+            quoted = "\n".join(f"> {line}" if line else ">" for line in "\n\n".join(core).splitlines())
+            core = [f"> [!ACTION] 확인 절차\n{quoted}"]
+        elif not re.match(r"\d+\. ", core[0]):
+            quoted = "\n".join(f"> {line}" if line else ">" for line in core[0].splitlines())
+            core[0] = f"> [!SUMMARY] 확인된 내용\n{quoted}"
+
+    sources = dict.fromkeys(c.source for fact in facts for c in fact.citations)
+    books = dict.fromkeys(c.get("metadata", {}).get("source_doc_name") for c in chunks if c["index"] in sources)
+    sections = [
+        "### 핵심 답변", "\n\n".join(core) or "문서에서 확인된 조치를 아래에 정리했습니다.",
+        "### 근거", "\n\n".join(evidence) or ", ".join(book for book in books if book) or "아래 인용 문서",
+        "### 권장 조치", "\n".join(actions) or "추가 권장 조치는 제공된 문서 근거에서 확인할 수 없습니다.",
+    ]
+    if incomplete:
+        sections.append(PARTIAL)
+    sections.append("".join(f"[chunk:{source}]" for source in sources))
+    return "\n\n".join(sections)
 
 
 async def verified_manual_answer(config, messages, chunks, question):
@@ -207,6 +277,10 @@ async def verified_manual_answer(config, messages, chunks, question):
             ):
                 fact.citations = citations
         kept.sort(key=lambda fact: not any(c.source in controller_sources for c in fact.citations))
+    if not parameter_question and not draft.clarify:
+        return await _format_general_manual_answer(
+            config, messages, question, kept, chunks, draft.incomplete or not verdict.complete,
+        )
     lines = [f.sentence.strip() + " " + " ".join(f"[chunk:{i}]" for i in dict.fromkeys(c.source for c in f.citations))
              for f in kept]
     if draft.clarify and len(kept) == 2 and all(
@@ -214,5 +288,5 @@ async def verified_manual_answer(config, messages, chunks, question):
     ):
         lines.append("확인하려는 것은 첫 번째 기능인가요, 아니면 두 번째 기능인가요?")
     elif draft.incomplete or not verdict.complete or (draft.clarify and len(kept) < 2):
-        lines.append("질문하신 내용 중 나머지는 제공된 문서 근거에서 확인할 수 없습니다.")
+        lines.append(PARTIAL)
     return "\n\n".join(lines)
