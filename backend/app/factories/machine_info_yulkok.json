@@ -227,8 +227,6 @@
             {"filename": "율곡4(VMP8-1P, VMP8-2P, VMP8-6P) 생산 장비 manual YMMCT 20 MILLAC 1000HV 기계 VMP8 1p 2p 6p 1, 128P.pdf", "languages": ["ja"], "manual_type": "machine_manual"},
             {"filename": "율곡4(VMP8-1P, VMP8-2P, VMP8-6P) 생산 장비 manual YMMCT 20 MILLAC 1000HV 기계 VMP8 1p 2p 6p 2, 134p.pdf", "languages": ["ja"], "manual_type": "machine_manual"},
             {"filename": "율곡4(VMP8-1P, VMP8-2P, VMP8-6P) 생산 장비 manual YMMCT 20 MILLAC 1000HV 기계 VMP8 1p 2p 6p 취급설명서,128P.pdf", "languages": ["ja"], "manual_type": "operation"},
-            {"filename": "율곡4(VMP8-6P) 생산 장비 manual YMMCT 20 MILLAC 1000HV 전기 PLC VMP8 1p 2p 6p 2, A3 62P.pdf", "languages": ["en", "ja"], "manual_type": "electrical_diagram"},
-            {"filename": "율곡4(VMP8-6P) 생산 장비 manual YMMCT 20 MILLAC 1000HV 전기 PLC VMP8 1p 2p 6p 3, A3 34P.pdf", "languages": ["ja"], "manual_type": "electrical_diagram"},
             {"filename": "율곡4(VMP8-6P) 생산 장비 manual YMMCT 20 MILLAC 1000HV 전기 PLC VMP8 1p 2p 6p 4, A3 48p.pdf", "languages": ["en", "ja"], "manual_type": "operation"}
         ],
         "controller": [
