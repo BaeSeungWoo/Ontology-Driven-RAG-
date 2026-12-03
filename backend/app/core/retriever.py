@@ -163,19 +163,19 @@ def _resolve_contents(items, query, config, machine):
     return [item for item in items if _manual_section_name(item.metadata) not in CONTENTS_SECTIONS | INDEX_SECTIONS]
 
 
-def _manual_bookmark_hits(query, config, machine, filenames):
+def _manual_bookmark_hits(topic, config, machine, filenames, *, parameter=False, controller_only=False):
     from app.core.document_action import catalog_for, pdf_path
     from app.factories.machines import DATA_ROOT
     import pymupdf
 
-    topic = _manual_topic_words(query)
-    if not topic:
-        return []
-
     catalog = catalog_for(machine)
+    if not filenames and not parameter:
+        filenames = catalog
     hits = []
+    allowed_groups = {"controller"} if controller_only else {"controller", "manual"}
     for filename in filenames:
-        if filename not in catalog:
+        group = catalog.get(filename)
+        if group not in allowed_groups:
             continue
         path = pdf_path(filename, DATA_ROOT, config.id, catalog)
         if path is None:
@@ -192,6 +192,7 @@ def _manual_bookmark_hits(query, config, machine, filenames):
         body_words = _manual_topic_words(re.sub(r"(?m)^\[PDF \d+쪽\]$", "", body))
         if not topic & body_words:
             continue
+        scope = "컨트롤러 파라미터" if parameter else "컨트롤러" if group == "controller" else "장비"
         hits.append(RetrievalItem(
             id=f"bookmark:{path.stem}:{target[3] or first}",
             text=body,
@@ -199,8 +200,10 @@ def _manual_bookmark_hits(query, config, machine, filenames):
             metadata={"source_doc_name": path.stem, "section_title": target[2],
                       "page_range": f"{first}-{last}", "container_type": "texts",
                       "asset_path": "", "context_scope": "pdf_page"},
-            extra={"manual_scope": "컨트롤러 파라미터", "bookmark_section": target[3]},
+            extra={"manual_scope": scope, "bookmark_section": target[3]},
         ))
+        if not parameter:
+            break
     return hits
 
 
@@ -558,6 +561,8 @@ class ChromaRetriever(BaseRetriever):
                 return RetrievalResult(items=[], context="")
             filenames = source_files
         scoped_parameter = parameter_query and purpose in ("parameter", "any") and source_files is None
+        parameter_bookmarks = scoped_parameter and purpose == "parameter"
+        bookmark_files = filenames
         note = ""
         label = ""
         def ranked_hits(files, vector_items):
@@ -583,6 +588,8 @@ class ChromaRetriever(BaseRetriever):
                 hits = self._vector_search(query, machine_code, candidate_k, files)
                 merged_items.extend({**hit, "manual_scope": scope} for hit in ranked_hits(files, hits))
             filenames = parameter_books
+            if parameter_bookmarks:
+                bookmark_files = parameter_books
             note = ("검색 후보는 관련성이 검증되지 않았다. 장비 이름이나 축 이름만 같은 페이지는 제외한다. "
                     "질문의 기능을 직접 설명하는 문서만 인용한다. 같은 기능에 대한 장비별 추가 조건이 "
                     "명시됐을 때만 컨트롤러 설명 뒤에 그 조건을 보충한다. "
@@ -623,21 +630,28 @@ class ChromaRetriever(BaseRetriever):
 
         if any(_manual_section_name(item.metadata) in CONTENTS_SECTIONS | INDEX_SECTIONS for item in raw_items):
             raw_items = _resolve_contents(raw_items, query, self.config, machine)
-        if scoped_parameter and purpose == "parameter" and filenames and not re.search(r"\d{3,}", query):
-            topic = _manual_topic_words(query)
+        topic = _manual_topic_words(query)
+        if topic and not (parameter_query and re.search(r"\d{3,}", query)):
             has_matching_contents = any(
                 "contents_section" in item.extra
                 and topic <= _manual_topic_words(_manual_section_name(item.metadata))
                 for item in raw_items
             )
             if not has_matching_contents:
-                bookmark_hits = _manual_bookmark_hits(query, self.config, machine, filenames)
-                bookmark_sections = {item.metadata["source_doc_name"]: item.extra["bookmark_section"] for item in bookmark_hits}
-                raw_items = bookmark_hits + [
-                    item for item in raw_items
-                    if ((section := bookmark_sections.get(item.metadata.get("source_doc_name"))) is None
-                        or _manual_section_name(item.metadata).partition(" ")[0] == section)
-                ]
+                bookmark_hits = _manual_bookmark_hits(
+                    topic, self.config, machine, bookmark_files, parameter=parameter_bookmarks,
+                    controller_only=bool(controller and not bookmark_files),
+                )
+                if parameter_bookmarks and bookmark_hits:
+                    bookmark_sections = {item.metadata["source_doc_name"]: item.extra["bookmark_section"] for item in bookmark_hits}
+                    raw_items = [
+                        item for item in raw_items
+                        if ((section := bookmark_sections.get(item.metadata.get("source_doc_name"))) is None
+                            or _manual_section_name(item.metadata).partition(" ")[0] == section)
+                    ]
+                if bookmark_hits and bookmark_files and not filenames:
+                    note = "지정한 매뉴얼의 PDF 본문을 찾았습니다. 본문이 뒷받침하는 내용만 인용하세요."
+                raw_items = bookmark_hits + raw_items
         items = _deduplicate_items(raw_items, top_k)
         if scoped_parameter and top_k > 1 and len(items) == top_k and all(
             item.extra.get("manual_scope", "").startswith("컨트롤러") for item in items
@@ -648,7 +662,7 @@ class ChromaRetriever(BaseRetriever):
             if supplement is not None:
                 items[-1] = supplement
         elif not scoped_parameter and top_k > 1 and len(items) == top_k and not any(
-            "contents_section" in item.extra for item in items
+            "contents_section" in item.extra or "bookmark_section" in item.extra for item in items
         ):
             # Section evidence can rank below the general search even after we
             # have verified the heading and searched its body.
