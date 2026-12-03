@@ -54,29 +54,33 @@ def _manual_topic_words(text):
     }
 
 
-def _manual_section_from_contents(pdf, topic, contents):
+def _manual_section_from_contents(pdf, topic, contents=None):
     outline = pdf.get_toc()
-    compact_contents = re.sub(r"\s+", "", contents).casefold()
+    compact_contents = re.sub(r"\s+", "", contents or "").casefold()
     matches = []
     for index, (level, title, page) in enumerate(outline):
         title = title.strip()
         section = re.match(r"\d+(?:\.\d+)+", title)
-        overlap = topic & _manual_topic_words(title[section.end():] if section else title)
+        title_words = _manual_topic_words(title[section.end():] if section else title)
+        overlap = topic & title_words
         if not 1 <= page <= len(pdf) or not overlap:
             continue
+        if contents is None and overlap != topic:
+            continue
         compact_title = re.sub(r"\s+", "", title).casefold()
-        listed = (re.search(rf"(?<![\d.]){re.escape(section[0])}(?![\d.])", contents) if section
+        listed = contents is None or (re.search(rf"(?<![\d.]){re.escape(section[0])}(?![\d.])", contents) if section
                   else compact_title and compact_title in compact_contents)
         if listed:
             end, next_title = next(((start, adjacent) for depth, adjacent, start in outline[index + 1:]
                                     if depth <= level and page <= start <= len(pdf)), (len(pdf) + 1, ""))
-            matches.append((len(overlap), page, end, title, section[0] if section else "", next_title))
+            score = (len(overlap), len(overlap) / len(title_words) if contents is None else 0)
+            matches.append((score, page, end, title, section[0] if section else "", next_title))
     if matches:
         return max(matches, key=lambda match: (match[0], -match[1]))[1:]
     return None
 
 
-def _search_manual_section(pdf, topic, target):
+def _search_manual_section(pdf, topic, target, *, from_bookmark=False):
     first, end, title, section, next_title = target
     opening = pdf[first - 1].get_text(sort=True)
     title_words = _manual_topic_words(title.removeprefix(section))
@@ -85,6 +89,11 @@ def _search_manual_section(pdf, topic, target):
         and _manual_topic_words(line.lstrip().removeprefix(section)) & title_words
         if section else _content_key(line) == _content_key(title)
     )), None)
+    if not heading and section and from_bookmark:
+        # Some PDF text layers put the section number after part of the title.
+        section_number = rf"(?<![\d.]){re.escape(section)}(?![\d.])"
+        heading = next((line for line in opening.splitlines()
+                        if re.search(section_number, line) and _manual_topic_words(line) & title_words), None)
     if not heading:
         return None
     opening = opening.split(heading, 1)[1].lstrip()
@@ -101,7 +110,14 @@ def _search_manual_section(pdf, topic, target):
     windows = [i for i, (_, body) in enumerate(pages) if body]
     if not windows:
         return None
-    start = max(windows, key=lambda i: (len(set().union(*matches[i:i + 3])), len(matches[i])))
+    # A bookmark identifies the whole section. Prefer pages with relevant
+    # parameter definitions over pages that only mention the same terms.
+    definitions = [
+        sum(any(word in label.casefold() for word in topic) for label in
+            re.findall(r"(?m)^[ \t]*\d{3,}[ \t]{2,}(\S[^\n]*)", body))
+        for _, body in pages
+    ] if from_bookmark else [0] * len(pages)
+    start = max(windows, key=lambda i: (sum(definitions[i:i + 3]), len(set().union(*matches[i:i + 3])), len(matches[i])))
     selected = [(page, body) for page, body in pages[start:start + 3] if body]
     text = "\n\n".join(f"[PDF {page}쪽]\n{body}" for page, body in selected if body)
     return selected[0][0], selected[-1][0], text
@@ -145,6 +161,47 @@ def _resolve_contents(items, query, config, machine):
             # A missing or unreadable PDF must leave ordinary search usable.
             continue
     return [item for item in items if _manual_section_name(item.metadata) not in CONTENTS_SECTIONS | INDEX_SECTIONS]
+
+
+def _manual_bookmark_hits(query, config, machine, filenames):
+    from app.core.document_action import catalog_for, pdf_path
+    from app.factories.machines import DATA_ROOT
+    import pymupdf
+
+    topic = _manual_topic_words(query)
+    if not topic:
+        return []
+
+    catalog = catalog_for(machine)
+    hits = []
+    for filename in filenames:
+        if filename not in catalog:
+            continue
+        path = pdf_path(filename, DATA_ROOT, config.id, catalog)
+        if path is None:
+            continue
+        try:
+            with pymupdf.open(path) as pdf:
+                target = _manual_section_from_contents(pdf, topic)
+                result = _search_manual_section(pdf, topic, target, from_bookmark=True) if target else None
+        except (OSError, RuntimeError, ValueError, pymupdf.FileDataError):
+            continue
+        if not result:
+            continue
+        first, last, body = result
+        body_words = _manual_topic_words(re.sub(r"(?m)^\[PDF \d+쪽\]$", "", body))
+        if not topic & body_words:
+            continue
+        hits.append(RetrievalItem(
+            id=f"bookmark:{path.stem}:{target[3] or first}",
+            text=body,
+            score=None,
+            metadata={"source_doc_name": path.stem, "section_title": target[2],
+                      "page_range": f"{first}-{last}", "container_type": "texts",
+                      "asset_path": "", "context_scope": "pdf_page"},
+            extra={"manual_scope": "컨트롤러 파라미터", "bookmark_section": target[3]},
+        ))
+    return hits
 
 
 def _focus_parameter_range(items, query):
@@ -566,6 +623,21 @@ class ChromaRetriever(BaseRetriever):
 
         if any(_manual_section_name(item.metadata) in CONTENTS_SECTIONS | INDEX_SECTIONS for item in raw_items):
             raw_items = _resolve_contents(raw_items, query, self.config, machine)
+        if scoped_parameter and purpose == "parameter" and filenames and not re.search(r"\d{3,}", query):
+            topic = _manual_topic_words(query)
+            has_matching_contents = any(
+                "contents_section" in item.extra
+                and topic <= _manual_topic_words(_manual_section_name(item.metadata))
+                for item in raw_items
+            )
+            if not has_matching_contents:
+                bookmark_hits = _manual_bookmark_hits(query, self.config, machine, filenames)
+                bookmark_sections = {item.metadata["source_doc_name"]: item.extra["bookmark_section"] for item in bookmark_hits}
+                raw_items = bookmark_hits + [
+                    item for item in raw_items
+                    if ((section := bookmark_sections.get(item.metadata.get("source_doc_name"))) is None
+                        or _manual_section_name(item.metadata).partition(" ")[0] == section)
+                ]
         items = _deduplicate_items(raw_items, top_k)
         if scoped_parameter and top_k > 1 and len(items) == top_k and all(
             item.extra.get("manual_scope", "").startswith("컨트롤러") for item in items
