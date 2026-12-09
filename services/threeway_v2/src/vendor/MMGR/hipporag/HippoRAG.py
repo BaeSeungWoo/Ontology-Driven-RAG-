@@ -1171,10 +1171,15 @@ class HippoRAG:
             self.passage_node_idxs = []
 
         logger.info("Loading embeddings.")
-        self.entity_embeddings = np.array(self.entity_embedding_store.get_embeddings(self.entity_node_keys))
-        self.passage_embeddings = np.array(self.chunk_embedding_store.get_embeddings(self.passage_node_keys))
+        def aligned_embeddings(store, keys):
+            # The prepared arrays already follow the store's row order.
+            if isinstance(store.embeddings, np.ndarray) and keys and keys == store.hash_ids:
+                return store.embeddings
+            return np.array(store.get_embeddings(keys))
 
-        self.fact_embeddings = np.array(self.fact_embedding_store.get_embeddings(self.fact_node_keys))
+        self.entity_embeddings = aligned_embeddings(self.entity_embedding_store, self.entity_node_keys)
+        self.passage_embeddings = aligned_embeddings(self.chunk_embedding_store, self.passage_node_keys)
+        self.fact_embeddings = aligned_embeddings(self.fact_embedding_store, self.fact_node_keys)
 
         all_openie_info, chunk_keys_to_process = self.load_existing_openie([])
 

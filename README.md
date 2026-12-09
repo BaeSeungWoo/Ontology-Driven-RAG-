@@ -382,4 +382,13 @@ ssh -N -o ExitOnForwardFailure=yes -i "$env:USERPROFILE/.ssh/codex_g3w_svc" -p 1
 
 기본 데이터 경로는 `pipeline/data/3way/releases/yunam-m005-bge-m3-5b4f52f20f04-input`입니다. 다른 로컬 번들은 `THREEWAY_V2_DATA_ROOT`로 지정합니다. 원본과 같은 검색어·페이지 캐시를 쓰려면 번들의 `cache/rewrite.json`과 `cache/dhf8000_all/q.npz`를 준비합니다. 백엔드 Python 또는 `THREEWAY_V2_PYTHON`에 엔진 의존성이 필요합니다.
 
+첫 질문 전에 저장소 루트에서 로컬 번들의 임베딩을 한 번 변환합니다. 다른 번들을 쓰는 경우 아래 경로를 해당 번들에 맞춥니다.
+
+```powershell
+$bundle = 'pipeline/data/3way/releases/yunam-m005-bge-m3-5b4f52f20f04-input'
+python services/threeway_v2/src/graphrag3way/embedding_files.py "$bundle/index/dhf8000_all"
+```
+
+개체·문단·관계 임베딩의 `float32` 배열이 각 Parquet 파일 옆에 생성됩니다. 3way 워커는 유효한 배열을 읽기 전용 메모리 매핑으로 열고, 배열을 사용할 수 없으면 기존 Parquet 로더를 사용합니다. 원본 번들을 갱신하면 이 명령을 다시 실행합니다. 워커가 이미 인덱스를 열었다면 백엔드를 재시작한 뒤 새 배열을 사용합니다.
+
 채팅에서 최종 합성 토큰이 실시간으로 표시되며, 원본의 부품 번호 검증이 재생성을 요청하면 생성 중인 본문이 교체됩니다. 완료한 답변은 대화 이력에 저장됩니다. 참고 근거에서 PDF를 열 수 있으며, 명시적인 문서 열기 요청도 지원합니다.
