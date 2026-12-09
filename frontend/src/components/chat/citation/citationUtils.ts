@@ -186,7 +186,8 @@ export function getCitationDocumentRequest(
   const referenceLabelMap = new Map(getMessageReferenceItems(selectedMessage ?? activeMessage).map((item) => [item.chunkIndex, item.label]));
   const referenceLabel = referenceLabelMap.has(selectedCitation.chunkIndex)
     ? `참조${referenceLabelMap.get(selectedCitation.chunkIndex)}`
-    : `참조${selectedCitation.chunkIndex}`;
+    : selectedChunk.metadata.source_kind === "threeway" || selectedMessage?.llm_mode === "3wayVer2"
+      ? "참고 근거" : `참조${selectedCitation.chunkIndex}`;
 
   return {
     documentKey: `${selectedCitation.messageId}:${selectedCitation.chunkIndex}:${sourceDocName}:${pageRange ?? ""}`,

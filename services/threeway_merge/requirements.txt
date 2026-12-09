@@ -1,0 +1,14 @@
+# Python 3.11. The page encoder versions match the supplied DHF8000 bundle.
+fastapi==0.128.5
+uvicorn==0.38.0
+pydantic>=2.9,<3
+psutil>=6,<8
+numpy==1.26.4
+scipy==1.15.1
+torch==2.9.0
+torchvision==0.24.0
+transformers==5.8.0
+colpali-engine==0.3.17
+peft>=0.18.2,<1
+accelerate>=1.6,<2
+sentencepiece>=0.2,<1

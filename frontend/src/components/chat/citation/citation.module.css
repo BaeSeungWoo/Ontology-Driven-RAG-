@@ -133,6 +133,16 @@
   padding: 1px 2px 2px;
 }
 
+.otherEvidence summary {
+  cursor: pointer;
+  color: var(--chat-title-color);
+  font-size: 13px;
+}
+
+.otherEvidence article {
+  margin-top: 8px;
+}
+
 .referenceCard {
   position: relative;
   flex-shrink: 0;

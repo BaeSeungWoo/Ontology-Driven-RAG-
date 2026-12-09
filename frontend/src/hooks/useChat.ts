@@ -1,7 +1,7 @@
 ﻿import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { startAnswer, stopAnswer, watchAnswer, createSession, getMessages } from "@/services/chatApi";
 import { factoryHeaders } from "@/services/api";
-import type { LlmModel, LlmMode } from "@/constants/llmOptions";
+import { restoreLlmMode, type LlmModel, type LlmMode } from "@/constants/llmOptions";
 import type { PersonaType } from "@/constants/personaOptions";
 import type { MessageItem, ResolvedDocument } from "@/types/chatApi";
 
@@ -275,7 +275,7 @@ export const useChat = ({ selectedSessionId, promptNo, onSessionId, onDocument, 
     const user = messages[messages.length - 2];
     if (!assistant || assistant.role !== "assistant" || !user || user.role !== "user") return false;
     if (assistant.content.trim() && assistant.content !== "(응답 생성 중...)" && !assistant.metadata?.request_failed) return false;
-    const mode = (assistant.llm_mode as LlmMode) || settings.llmMode;
+    const mode = restoreLlmMode(assistant.llm_mode || settings.llmMode);
     const persona = (assistant.metadata?.persona_type as PersonaType) || settings.personaType;
     if (mode === "cms" && persona !== "manager") {
       conversation.error = "CMS는 관리자 모드에서만 사용할 수 있습니다. 현재 모드로 질문을 다시 전송해 주세요.";

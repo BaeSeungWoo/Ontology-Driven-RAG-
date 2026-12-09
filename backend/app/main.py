@@ -1,7 +1,7 @@
 # backend/app/main.py
 
 import json
-from contextlib import aclosing
+from contextlib import aclosing, asynccontextmanager
 import uvicorn
 import sys
 from pathlib import Path
@@ -22,6 +22,7 @@ from app.factories.machines import PROMPT_FACTORIES, request_factory
 from app.core.memory_manager import completed_history
 from app.core import answer_jobs
 from app.core.document_action import document_reply
+from app.core.threeway_v2 import MODE as THREEWAY_V2_MODE, answer_threeway_v2, stop_threeway_v2
 from app.service import JudgeRAGService
 from app.core.question_recommendations import recommend_questions, run_until_disconnect
 from app.security.validate_code import cms_machine_code, session_machine_code, validate_code
@@ -43,7 +44,15 @@ from app.routers.knowledgeGraphRouter import knowledgeGraphRouter
 from .database import database
 from .database.thread_pool_manager import initialize_thread_pools, get_db_thread_pool, get_api_thread_pool
 
-app = FastAPI(title="WAFF Ontology-Driven RAG System")
+@asynccontextmanager
+async def lifespan(_app):
+    try:
+        yield
+    finally:
+        await stop_threeway_v2()
+
+
+app = FastAPI(title="WAFF Ontology-Driven RAG System", lifespan=lifespan)
 
 ASSET_ROOT = ROOT_DIR / "pipeline" / "data"
 if ASSET_ROOT.exists():
@@ -172,16 +181,16 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
     # user_ip = get_client_ip_nginx(client_request)
     
     service = get_service(factory_id, request_factory(client_request))
-
+    config = service.config
 
     session_info = database.getChatSessionInfo(request.session_id)
-    effective_machine_code = validate_code(service.config.id, session_info)
+    effective_machine_code = validate_code(config.id, session_info)
     if request.mode in {"electrical", "cms"}:
-        effective_machine_code = cms_machine_code(effective_machine_code, request.machine_code, service.config.machines)
+        effective_machine_code = cms_machine_code(effective_machine_code, request.machine_code, config.machines)
     if request.mode == "electrical":
         from app.core.electrical_qa import validate_machine
         try:
-            validate_machine(service.config.id, effective_machine_code)
+            validate_machine(config.id, effective_machine_code)
             if not request.question.strip() or len(request.question) > 6000:
                 raise ValueError("전기도면 질문은 1~6000자로 입력해 주세요.")
         except ValueError as exc:
@@ -189,11 +198,15 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
     if request.mode == "cms":
         if not effective_machine_code or effective_machine_code == "ALL":
             raise HTTPException(status_code=400, detail="CMS 모드는 현재 장비가 지정되어야 합니다.")
-    require_machine_ready(effective_machine_code, service.config, service.config.machines, request.mode, request.persona_type)
+    require_machine_ready(effective_machine_code, config, config.machines, request.mode, request.persona_type)
+
+    if request.mode == THREEWAY_V2_MODE and not request.question.strip():
+        raise HTTPException(400, "질문을 입력해 주세요.")
+
     # 프론트에서는 prompt_no만 전달하고, 실제 사용자 프롬프트 원문은 서버에서 DB 기준으로 조회한다.
     user_prompt = None
     rag_rules = None
-    if request.prompt_no is not None:
+    if request.prompt_no is not None and request.mode != THREEWAY_V2_MODE:
         stored = database.getUserPrompt(request.prompt_no)
         if stored is None:
             raise HTTPException(404, "선택한 프롬프트를 불러올 수 없습니다.")
@@ -219,6 +232,11 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
             yield {"type": "metadata", "data": metadata}
             yield {"type": "token", "data": content}
             return
+        if request.mode == THREEWAY_V2_MODE and not request.background:
+            result = await answer_threeway_v2(request.question)
+            yield {"type": "metadata", "data": result["metadata"]}
+            yield {"type": "token", "data": result["answer"]}
+            return
         events = service.ask_stream(
             session_id=request.session_id,
             question=request.question,
@@ -228,7 +246,7 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
             user_prompt=user_prompt,
             rag_rules=rag_rules,
             restore_memory=request.restore_memory,
-            effective_machine_code=effective_machine_code
+            effective_machine_code=effective_machine_code,
         )
         async with aclosing(events) as stream:
             async for event in stream:
@@ -238,18 +256,29 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
         return answer_jobs.start(int(request.session_id), request.question, request.mode,
                                  request.persona_type, request.retry_message_id, answer_events)
 
-    async def event_generator():
-        async for event in answer_events():
-            if event["type"] == "metadata":
-                yield f"METADATA:{json.dumps(event['data'])}\n\n"
-            elif event["type"] == "token":
-                yield event["data"]
+    async def event_generator(events, first_event=None):
+        async with aclosing(events):
+            event = first_event if first_event is not None else await anext(events, None)
+            while event is not None:
+                if event["type"] == "metadata":
+                    yield f"METADATA:{json.dumps(event['data'])}\n\n"
+                elif event["type"] == "token":
+                    yield event["data"]
+                event = await anext(events, None)
 
     if request.mode == "electrical":
         from app.core.electrical_qa import electrical_response
         content = electrical_response(client_request, answer_events())
     else:
-        content = event_generator()
+        events = answer_events()
+        first = None
+        if request.mode == THREEWAY_V2_MODE:
+            # Keep retrieval errors as HTTP responses before streaming starts.
+            first = await run_until_disconnect(client_request, anext(events))
+            if first is None:
+                await events.aclose()
+                return Response(status_code=204)
+        content = event_generator(events, first)
 
     return StreamingResponse(
         content,

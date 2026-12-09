@@ -10,6 +10,7 @@ from time import monotonic
 from fastapi import HTTPException
 
 from app.core.electrical_qa import package_for_factory, configs_for_machine
+from app.core.threeway_v2 import MODE as THREEWAY_V2_MODE, supports_threeway
 from pipeline.ingestion.machine_resolver import machine_documents
 from pipeline.ingestion.prepared_documents import document_key
 
@@ -86,6 +87,12 @@ def machine_readiness(config, machines):
 
 
 def require_machine_ready(code, config, machines, mode=None, persona=None):
+    if mode == "3wayMerge":
+        raise HTTPException(410, "3wayMerge 서비스가 종료되었습니다. 3way Ver2를 선택해 주세요.")
+    if mode == THREEWAY_V2_MODE:
+        if persona != "operator" or code not in machines or not supports_threeway(config.id, code):
+            raise HTTPException(409, f"{mode}는 연암 M005의 현장 작업자 모드에서 사용할 수 있습니다.")
+        return
     allowed_modes = (None, "rag", "manual", "electrical")
     if persona == "operator" and config.id in ("yunam", "yulkok", "poongsan"):
         allowed_modes += ("repairHistory",)

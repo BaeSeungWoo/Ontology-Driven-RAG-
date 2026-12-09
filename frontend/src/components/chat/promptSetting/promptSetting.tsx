@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Settings } from "lucide-react";
 
-import { type LlmModel, type LlmMode } from "@/constants/llmOptions";
+import { isThreewayMode, type LlmModel, type LlmMode } from "@/constants/llmOptions";
 import { type PersonaType } from "@/constants/personaOptions";
 
 import PromptListModal from "./promptListModal";
@@ -72,8 +72,8 @@ export default function PromptSetting({
   };
 
   const handleApplyModal = (id: number | null) => {
-    onSelectPrompt?.(id);
-    onSelectLlmModel(draftModel);
+    onSelectPrompt?.(isThreewayMode(draftMode) ? null : id);
+    onSelectLlmModel(isThreewayMode(draftMode) ? "vllm_config" : draftModel);
     onSelectLlmMode(draftMode);
     onSelectPersonaType(draftPersona);
     setIsOpen(false);

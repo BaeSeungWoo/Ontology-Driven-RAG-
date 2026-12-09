@@ -16,6 +16,7 @@ from app.embeddings import load_embeddings, ColpaliEmbedder
 from app.factories.config import Config
 from app.core.bm25_tokenizer import tokenize_for_bm25
 from app.core.ladder_linker import LadderLinker
+from app.core.manual_scope import SCOPE_FALLBACK, preferred_manuals, read_parameter_pages, scope_note
 
 from pipeline.ingestion.kg_utils import match_entities, expand_bfs
 
@@ -241,43 +242,48 @@ class BaseRetriever(ABC):
         result = self.search(query=query, machine_code=machine_code)
         result.items = self._with_page_figures(result.items, machine_code, query)
 
-        context_parts = []
-        imgs = []
-        tables = []
-        chunks = []
+        return format_retrieval_context(result, self._to_json_safe)
 
-        for index, item in enumerate(result.items, start=1):
-            meta = item.metadata
-            safe_meta = self._to_json_safe(meta)
-            source = safe_meta.get("source_doc_name", "unknown")
-            container_type = safe_meta.get("container_type", "texts")
-            asset_path = safe_meta.get("asset_path")
 
-            kind = (f"[그림 근거 후보: 설명과 직접 관련될 때만 인용]\n"
-                    f"[절: {safe_meta.get('section_title', '')}; 페이지: {safe_meta.get('page_range', '')}]\n"
-                    if container_type == "pictures" else "")
-            page = f" · PDF {safe_meta['page_range']}쪽" if item.extra.get("manual_scope") and safe_meta.get("page_range") else ""
-            context_parts.append(f"[chunk:{index}]\n[문서: {source}{page}]\n{kind}{item.text}")
+def format_retrieval_context(result: RetrievalResult, serialize_metadata=dict):
+    context_parts = []
+    imgs = []
+    tables = []
+    chunks = []
 
-            chunks.append({
-                "index": index,
-                "retrieval_rank": index,
-                "document": item.text,
-                "metadata": safe_meta,
-                **item.extra,
-            })
+    for index, item in enumerate(result.items, start=1):
+        meta = item.metadata
+        safe_meta = serialize_metadata(meta)
+        source = safe_meta.get("source_doc_name", "unknown")
+        container_type = safe_meta.get("container_type", "texts")
+        asset_path = safe_meta.get("asset_path")
 
-            if asset_path and container_type == "pictures":
-                imgs.append(asset_path)
-            elif asset_path and container_type == "tables":
-                tables.append(asset_path)
+        kind = (f"[그림 근거 후보: 설명과 직접 관련될 때만 인용]\n"
+                f"[절: {safe_meta.get('section_title', '')}; 페이지: {safe_meta.get('page_range', '')}]\n"
+                if container_type == "pictures" else "")
+        show_page = item.extra.get("manual_scope") or safe_meta.get("source_kind") == "threeway"
+        page = f" · PDF {safe_meta['page_range']}쪽" if show_page and safe_meta.get("page_range") else ""
+        context_parts.append(f"[chunk:{index}]\n[문서: {source}{page}]\n{kind}{item.text}")
 
-        context = "\n\n".join(context_parts)
+        chunks.append({
+            "index": index,
+            "retrieval_rank": index,
+            "document": item.text,
+            "metadata": safe_meta,
+            **item.extra,
+        })
 
-        if result.context:
-            context = f"{context}\n\n[참고 정보]\n{result.context}" if context else f"[참고 정보]\n{result.context}"
+        if asset_path and container_type == "pictures":
+            imgs.append(asset_path)
+        elif asset_path and container_type == "tables":
+            tables.append(asset_path)
 
-        return context, imgs, tables, chunks
+    context = "\n\n".join(context_parts)
+
+    if result.context:
+        context = f"{context}\n\n[참고 정보]\n{result.context}" if context else f"[참고 정보]\n{result.context}"
+
+    return context, imgs, tables, chunks
 
 class ChromaRetriever(BaseRetriever):
     def __init__(self, config: Config, use_bm25: bool = False):
@@ -335,22 +341,7 @@ class ChromaRetriever(BaseRetriever):
         candidate_k = max(top_k * 4, 20)
 
         machine = self.config.machines.get(machine_code, {})
-        docs = machine.get("document")
-        docs = docs if isinstance(docs, dict) else {}
-        controller = re.search(r"컨트롤러|제어기|CNC|FANUC|화낙", query, re.I)
-        group = "controller" if controller else "manual"
-        if re.search(r"보수\s*(?:매뉴얼|메뉴얼|설명서)", query):
-            purpose = "maintenance"
-        elif re.search(r"(?:장비|기계)\s*(?:매뉴얼|메뉴얼|설명서|파라미터)", query):
-            group, purpose = "manual", "any"
-        elif re.search(r"파라미터|파라메[터타]|매개변수|parameter", query, re.I):
-            group, purpose = "controller", "parameter"
-        elif re.search(r"조작|운전\s*순서", query):
-            purpose = "operation"
-        else:
-            purpose = None
-        filenames = [doc["filename"] for doc in docs.get(group, []) if isinstance(doc, dict)
-                     and doc.get("manual_type") and purpose in ("any", doc["manual_type"])]
+        filenames, scope_label, purpose = preferred_manuals(query, machine)
         if source_files is not None:
             if not source_files:
                 return RetrievalResult(items=[], context="")
@@ -359,13 +350,10 @@ class ChromaRetriever(BaseRetriever):
         note = ""
         label = ""
         if source_files is None and filenames and vector_items:
-            label = "컨트롤러" if group == "controller" else "장비"
-            if purpose == "parameter":
-                label += " 파라미터"
-            note = (f"{machine['machine_name']} ({machine['machine_controller']} {machine['machine_ver']}) "
-                    f"{label} 매뉴얼 기준임을 밝히고, 본문이 뒷받침하는 내용만 인용하세요.")
+            label = scope_label
+            note = scope_note(machine, label)
         elif source_files is None and filenames:
-            note = "지정한 매뉴얼의 검색 근거가 없어 다른 문서를 검색했습니다. 실제 문서의 종류와 출처를 명시하세요."
+            note = SCOPE_FALLBACK
             filenames = []
             vector_items = self._vector_search(query, machine_code, candidate_k)
 
@@ -397,23 +385,7 @@ class ChromaRetriever(BaseRetriever):
 
         items = _deduplicate_items(raw_items, top_k)
         if filenames and purpose == "parameter":
-            # Indexed tables and illustrations can omit the bit number or the conditions beside them.
-            import pymupdf
-            from app.factories.machines import DATA_ROOT
-            for filename in filenames:
-                path = DATA_ROOT / self.config.id / "inputs/originPDF/controller" / Path(filename).name
-                if not path.is_file():
-                    continue
-                with pymupdf.open(path) as pdf:
-                    for hit in items:
-                        meta = hit.metadata
-                        page = re.fullmatch(r"(\d+)(?:-\1)?", str(meta.get("page_range", "")))
-                        if meta.get("source_doc_name") != path.stem or not page or not 1 <= int(page[1]) <= len(pdf):
-                            continue
-                        body = pdf[int(page[1]) - 1].get_text(sort=True).strip()
-                        if body:
-                            hit.text = body
-                            hit.metadata = {**meta, "container_type": "texts", "asset_path": "", "context_scope": "pdf_page"}
+            read_parameter_pages(items, filenames, self.config.id)
         return RetrievalResult(items=items, context=note)
 
 class LadderRetriever(ChromaRetriever):

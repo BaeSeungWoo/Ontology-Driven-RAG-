@@ -86,6 +86,9 @@ export default function Citation({
       ?? activeMetadata?.used_chunks?.find((chunk) => chunk.index === item.chunkIndex),
   }));
   const visibleCards = referenceCards.filter(card => getEvidenceTab(card.chunk) === activeTab);
+  const otherChunks = activeChunks.filter(chunk =>
+    (chunk.metadata.source_kind === "threeway" || activeMessage?.llm_mode === "3wayVer2") &&
+    getEvidenceTab(chunk) === activeTab && !referenceItems.some(item => item.chunkIndex === chunk.index));
   const EmptyIcon = activeTab === "도면·래더" ? Workflow : activeTab === "지식그래프" ? Network : FileText;
   const selectedReferenceNumber = selectedCitation
     ? (referenceLabelMap.get(selectedCitation.chunkIndex) ?? selectedCitation.chunkIndex)
@@ -293,7 +296,7 @@ export default function Citation({
               activeMessage.metadata ?? undefined,
             ) : ""}
             isGenerating={isActiveMessageGenerating}
-          /> : visibleCards.length === 0 && <div className={styles.emptyEvidence} role="status">
+          /> : visibleCards.length === 0 && otherChunks.length === 0 && <div className={styles.emptyEvidence} role="status">
             <EmptyIcon size={50} strokeWidth={1.6} aria-hidden="true" />
             <h3>{isNewQuestion ? "답변의 근거가 모이는 곳" : `${activeTab}가 없습니다`}</h3>
             <p>{isLoading ? "답변과 관련된 근거를 확인하고 있어요." : isNewQuestion ? <>
@@ -301,59 +304,50 @@ export default function Citation({
             </> : "이 답변에 연결된 근거가 있으면 여기에 표시됩니다."}</p>
           </div>}
         </>}
-        {activeMessage && visibleCards.length > 0 ? (
+        {activeMessage && (visibleCards.length > 0 || otherChunks.length > 0) ? (
           <section className={styles.referenceCardsArea} aria-label="참조 요약">
             <div className={styles.referenceCardList}>
-              {visibleCards.map(({ chunkIndex, label, chunk }) => {
-                const isActive = selectedCitation?.messageId === String(activeMessage.message_id) && selectedCitation.chunkIndex === chunkIndex;
-                const isExpanded = isActive && isDetailOpen;
-                const sourceDocName =
-                  typeof chunk?.metadata?.source_doc_name === "string"
-                    ? chunk.metadata.source_doc_name
-                    : "문서명 없음";
-                const isCms = chunk?.metadata?.source_kind === "cms";
-                const knowledgeRow = chunk?.metadata?.source_kind === "waff_knowledge" ? chunk.metadata.source_row : null;
-                const score = chunk?.similarity ?? chunk?.rrf_score ?? chunk?.bm25_score;
-
-                return (
-                  <article key={chunkIndex} className={`${styles.referenceCard} ${isExpanded ? styles.referenceCardActive : ""}`}>
-                  <button
-                    type="button"
-                    className={styles.referenceCardToggle}
-                    onClick={() =>
-                      handleReferenceCardClick(String(activeMessage.message_id), chunkIndex)
-                    }
-                    aria-expanded={isExpanded}
-                  >
-                    <span className={styles.referenceCardMeta}>
-                      <span className={styles.referenceCardNumber}>{label}</span>
-                      <span className={styles.referenceCardScore}>
-                        {isCms ? "DB 조회 근거" : typeof score === "number"
-                          ? `관련도 ${score.toFixed(3)}`
-                          : chunk?.retrieval_rank
-                            ? `검색 순위 ${chunk.retrieval_rank}`
-                            : "참조 문서"}
-                      </span>
-                      {!isCms && <span className={styles.referenceCardPage}>
-                        {typeof knowledgeRow === "number" ? `원문 ${knowledgeRow}행` : getChunkPageLabel(chunk) ?? "페이지 -"}
-                      </span>}
-                      {isExpanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
-                    </span>
-                    <strong className={styles.referenceCardDocument}>{sourceDocName}</strong>
-                  </button>
-                  {isExpanded && referenceDetail}
-                  </article>
-                );
-              })}
+              {visibleCards.map(({ chunkIndex, label, chunk }) => renderReferenceCard(chunkIndex, chunk, label))}
+              {otherChunks.length > 0 && <details key={activeMessage.message_id} className={styles.otherEvidence}>
+                <summary>참고 근거 {otherChunks.length}개</summary>
+                {otherChunks.map(chunk => renderReferenceCard(chunk.index, chunk))}
+              </details>}
             </div>
           </section>
         ) : null}
-
-
-
       </div>
-
-
     </div>
   );
+
+  function renderReferenceCard(chunkIndex: number, chunk?: ChatChunk, label?: number) {
+    if (!activeMessage) return null;
+    const messageId = String(activeMessage.message_id);
+    const isExpanded = selectedCitation?.messageId === messageId && selectedCitation.chunkIndex === chunkIndex && isDetailOpen;
+    const sourceDocName = typeof chunk?.metadata?.source_doc_name === "string" ? chunk.metadata.source_doc_name : "문서명 없음";
+    const isCms = chunk?.metadata?.source_kind === "cms";
+    const knowledgeRow = chunk?.metadata?.source_kind === "waff_knowledge" ? chunk.metadata.source_row : null;
+    const score = chunk?.similarity ?? chunk?.rrf_score ?? chunk?.bm25_score;
+
+    return (
+      <article key={chunkIndex} className={`${styles.referenceCard} ${isExpanded ? styles.referenceCardActive : ""}`}>
+        <button type="button" className={styles.referenceCardToggle} aria-expanded={isExpanded}
+          onClick={() => handleReferenceCardClick(messageId, chunkIndex)}>
+          <span className={styles.referenceCardMeta}>
+            {label !== undefined && <span className={styles.referenceCardNumber}>{label}</span>}
+            <span className={styles.referenceCardScore}>
+              {isCms ? "DB 조회 근거" : typeof score === "number"
+                ? `관련도 ${score.toFixed(3)}`
+                : chunk?.retrieval_rank ? `검색 순위 ${chunk.retrieval_rank}` : "참조 문서"}
+            </span>
+            {!isCms && <span className={styles.referenceCardPage}>
+              {typeof knowledgeRow === "number" ? `원문 ${knowledgeRow}행` : getChunkPageLabel(chunk) ?? "페이지 -"}
+            </span>}
+            {isExpanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+          </span>
+          <strong className={styles.referenceCardDocument}>{sourceDocName}</strong>
+        </button>
+        {isExpanded && referenceDetail}
+      </article>
+    );
+  }
 }

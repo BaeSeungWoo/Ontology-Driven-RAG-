@@ -369,3 +369,17 @@ python pipeline/import_factory_graph.py C:\path\to\equipment_delivery yunam
 ```
 
 풍산은 `poongsan`, 율곡은 `yulkok`을 지정합니다. 배포할 때는 각 공장의 `delivery` 전체를 복사하고 백엔드를 재시작합니다. 질문 분석에는 채팅 세션의 모델을, 근거 검색에는 TF-IDF와 납품 그래프의 Personalized PageRank를 사용합니다.
+
+### 연암 M005의 3way Ver2
+
+서비스 설정에서 **연암 → M005 (DHF8000) → 현장 작업자 → 3way Ver2**를 선택합니다. [3way 소스](services/threeway_v2/src/graphrag3way)는 Windows 저장소에서 수정하고, 백엔드가 [로컬 작업 프로세스](services/threeway_v2/worker.py)를 실행합니다. 로컬 프로세스가 12권 색인으로 원본 V·M·I 검색, 필요한 추가 근거 탐색, 초안 두 개와 최종 합성 흐름을 수행합니다.
+
+GPU 연산에는 기존 SSH 연결을 사용합니다. 서버의 8000은 Qwen3-VL 추론, 8001은 기존 RAG의 vLLM 임베딩, 8112는 3way의 BGE·ColQwen 임베딩과 재정렬을 담당합니다. 터널이 이미 열려 있다면 기존 연결을 사용합니다.
+
+```powershell
+ssh -N -o ExitOnForwardFailure=yes -i "$env:USERPROFILE/.ssh/codex_g3w_svc" -p 10521 -L 127.0.0.1:8100:127.0.0.1:8000 -L 127.0.0.1:8101:127.0.0.1:8001 -L 127.0.0.1:8112:127.0.0.1:8112 work@max.gntp.or.kr
+```
+
+기본 데이터 경로는 `pipeline/data/3way/releases/yunam-m005-bge-m3-5b4f52f20f04-input`입니다. 다른 로컬 번들은 `THREEWAY_V2_DATA_ROOT`로 지정합니다. 원본과 같은 검색어·페이지 캐시를 쓰려면 번들의 `cache/rewrite.json`과 `cache/dhf8000_all/q.npz`를 준비합니다. 백엔드 Python 또는 `THREEWAY_V2_PYTHON`에 엔진 의존성이 필요합니다.
+
+채팅에서 최종 합성 토큰이 실시간으로 표시되며, 원본의 부품 번호 검증이 재생성을 요청하면 생성 중인 본문이 교체됩니다. 완료한 답변은 대화 이력에 저장됩니다. 참고 근거에서 PDF를 열 수 있으며, 명시적인 문서 열기 요청도 지원합니다.

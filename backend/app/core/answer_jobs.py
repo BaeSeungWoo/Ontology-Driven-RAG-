@@ -63,6 +63,8 @@ class AnswerJob:
                         self.metadata.update(value)
                     elif event["type"] == "token":
                         self.content += value
+                    elif event["type"] == "replace":
+                        self.content = value
                     elif event["type"] == "progress":
                         entry = dict(value) if isinstance(value, dict) else {"message": value}
                         entry["at"] = int(time() * 1000)
@@ -78,7 +80,8 @@ class AnswerJob:
             status = "completed"
         except asyncio.CancelledError:
             status = "cancelled"
-            self.content = self.content or "사용자가 답변 생성을 중단했습니다."
+            if self.mode == "3wayVer2" or not self.content:
+                self.content = "사용자가 답변 생성을 중단했습니다."
         except Exception as exc:
             logging.exception("Answer generation failed for message %s", self.message_id)
             status = "failed"

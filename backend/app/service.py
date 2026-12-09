@@ -18,6 +18,8 @@ from app.core.retriever import (
     MultimodalRetriever,
 )
 from app.core.prompt_manager import PromptManager, rag_extra_rules
+from app.core.threeway_retriever import ThreewayRetriever
+from app.core.threeway_v2 import MODE as THREEWAY_MODE, answer_threeway_v2, stream_threeway_v2
 from app.core.question_recommendations import InitialQuestionCache
 from app.core.cms_context import build_cms_context, cms_answer_policy
 from app.core.cms_report_chat import answer_demo_report_question
@@ -41,7 +43,7 @@ class RAGService:
         self.llm = LLMProvider.get_model(config)
         self.memory_manager = MemoryManager()
         self.prompt_manager = PromptManager()
-        self._retrievers: dict[str, BaseRetriever] = {}
+        self._retrievers: dict[str, BaseRetriever | ThreewayRetriever] = {}
         self.initial_question_cache = InitialQuestionCache()
 
     # 단발성 프롬프트 조립용 레거시- memory_manager 사용 X
@@ -52,6 +54,7 @@ class RAGService:
         prompt_id: str = "tech_expert",   # ✅ main.py에서 전달받도록 추가
         user_prompt: str | None = None,
         persona_type: str = "operator",
+        effective_machine_code: str = "ALL",
     ) -> tuple[list, list, list, list, dict]:
 
         intent = await self._resolve_intent(question, persona_type)
@@ -211,6 +214,11 @@ class RAGService:
         restore_memory: bool = False,
         rag_rules: dict[str, str] | None = None,
     ):
+        if mode == THREEWAY_MODE:
+            async with aclosing(stream_threeway_v2(question)) as stream:
+                async for event in stream:
+                    yield event
+            return
         if mode == "electrical":
             from app.core.electrical_qa import stream_electrical, append_manual_evidence
             from app.factories.config import CONFIGS
@@ -277,10 +285,12 @@ class RAGService:
 
         self.memory_manager.add_turn(session_id, question, answer)
 
-    def _get_retriever(self, mode: str) -> BaseRetriever | None:
+    def _get_retriever(self, mode: str) -> BaseRetriever | ThreewayRetriever | None:
         if mode not in self._retrievers:
             if mode in {"rag", "chroma"}:
                 self._retrievers[mode] = ChromaRetriever(self.config, use_bm25=True)
+            elif mode == THREEWAY_MODE:
+                self._retrievers[mode] = ThreewayRetriever(self.config)
             elif mode == "repairHistory":
                 from app.core.maintenance_retriever import MaintenanceRetriever
                 self._retrievers[mode] = MaintenanceRetriever(self.config, self._get_retriever("rag"), self.llm)
@@ -420,6 +430,8 @@ class RAGService:
         persona_type: str = "operator",
         effective_machine_code: str = "ALL",
     ) -> dict[str, Any]:
+        if mode == THREEWAY_MODE:
+            return await answer_threeway_v2(question)
         messages, imgs, tables, chunks, intent = await self.prepare_ask_context(
             session_id=session_id,
             question=question,

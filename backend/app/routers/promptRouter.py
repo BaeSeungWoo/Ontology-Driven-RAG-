@@ -8,6 +8,7 @@ from app.core.prompt_manager import PromptManager
 from app.factories.config import get_factory_config
 from app.factories.machines import PROMPT_FACTORIES, factory_options, load_machine_info, request_factory
 from app.core.machine_readiness import machine_readiness
+from app.core.threeway_v2 import supports_threeway
 from pipeline.ingestion.machine_resolver import machine_documents
 from app.security.validate_code import session_machine_code
 
@@ -58,7 +59,8 @@ def get_machine_readiness(machine_code: str, client_request: Request, llm_model:
         config = get_factory_config(llm_model, request_factory(client_request))
         state = machine_readiness(config, {machine_code: info})[machine_code]
     result.update(state)
-    result["can_select"] = state["readiness"] in ("ready", "partial") or state["has_electrical"]
+    result["can_select"] = (state["readiness"] in ("ready", "partial") or state["has_electrical"]
+                            or supports_threeway(request_factory(client_request), machine_code))
     if result["can_select"]:
         return result
     message = ("선택한 장비에 매뉴얼이 등록되지 않았습니다." if state["readiness"] == "no_documents"

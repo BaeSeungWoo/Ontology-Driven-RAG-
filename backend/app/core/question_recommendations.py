@@ -49,8 +49,10 @@ class InitialQuestionCache:
 
 async def run_until_disconnect(request, generation):
     """Return generated questions, or None when the client disconnects."""
+    stopping = False
+
     async def watch_disconnect():
-        while not await request.is_disconnected():
+        while not stopping and not await request.is_disconnected():
             await asyncio.sleep(0.1)
 
     task = asyncio.create_task(generation)
@@ -61,6 +63,8 @@ async def run_until_disconnect(request, generation):
             return None
         return await task
     finally:
+        # The ASGI disconnect probe can consume cancellation inside its cancel scope.
+        stopping = True
         for pending in (task, disconnected):
             if not pending.done():
                 pending.cancel()

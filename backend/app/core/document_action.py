@@ -9,6 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from app.core.threeway_v2 import MODE as THREEWAY_MODE
 from app.routers.documentRouter import _asset_url, _first_page
 from pipeline.ingestion.machine_resolver import machine_documents
 from pipeline.ingestion.prepared_documents import document_key
@@ -26,9 +27,12 @@ class Intent(BaseModel):
 GENERIC_KIND = {"매뉴얼": "manual", "메뉴얼": "manual", "설명서": "manual", "manual": "manual",
                 "도면": "electrical", "전기도면": "electrical", "회로도": "electrical", "배선도": "electrical",
                 "컨트롤러": "controller"}
-OPEN = re.compile(
+KOREAN_OPEN = (
     r"(?:열어|보여|띄워|펼쳐|(?:열람|표시|오픈)해)\s*(?:줘|주세요|줄래|줄\s*수|주실\s*수|주고)"
-    r"|(?:열어|보여|띄워|펼쳐|열기|열람)[.!?]?\s*$|\b(?:open|show)\b", re.I)
+    r"|(?:열어|보여|띄워|펼쳐|열기|열람)[.!?]?\s*$"
+)
+OPEN = re.compile(KOREAN_OPEN + r"|\b(?:open|show)\b", re.I)
+THREEWAY_OPEN = re.compile(KOREAN_OPEN + r"|^(?:please\s+)?(?:open|show)\b", re.I)
 CHOICE = re.compile(r"\s*(\d+)\s*번?(?:으로|을|를)?\s*(?:열어\s*줘|보여\s*줘)?[.!?]?\s*")
 PAGE = re.compile(r"(-?\d+)\s*(?:페이지|쪽)|(?:페이지|page|p\.)\s*(-?\d+)", re.I)
 REFERENCE = re.compile(r"(?:참조|참고문서|참고|인용)\s*(\d+)|(\d+)\s*(?:번째|번)\s*(?:참조|참고|인용|문서)")
@@ -157,7 +161,8 @@ def open_file(candidate, asset_root, factory, catalog):
 async def document_reply(service, request, machine, asset_root, read_history):
     question = request.question.strip()
     choice = CHOICE.fullmatch(question)
-    if not choice and not OPEN.search(question):
+    opening = THREEWAY_OPEN if request.mode == THREEWAY_MODE else OPEN
+    if not choice and not opening.search(question):
         return None
     if re.search(r"(?:열|띄울|보여줄)\s*필요\s*없|(?:열지|띄우지|보여주지)\s*(?:마|말)", question):
         return None
@@ -213,6 +218,11 @@ async def document_reply(service, request, machine, asset_root, read_history):
                 elif selected:
                     target = next((r for r in answers if r[0] == selected.message_id), None)
                     candidates = [c for i, c in cited(target, catalog) if i == selected.chunk_index] if target else []
+                    if target and not candidates and getattr(request, "mode", None) == THREEWAY_MODE:
+                        candidates = [from_chunk(c["metadata"], c.get("document"), catalog, require_page=True)
+                                      for c in target[3].get("chunks", [])
+                                      if c.get("index") == selected.chunk_index and
+                                      c.get("metadata", {}).get("source_kind") == "threeway"]
                 else:
                     candidates = [c for _, c in refs]
             elif intent.action == "title":
@@ -242,9 +252,19 @@ async def document_reply(service, request, machine, asset_root, read_history):
                 if not topic:
                     return {}, "어떤 증상이나 작업과 관련된 문서를 찾을까요?"
             if topic:
-                def search():
-                    return service._get_retriever("rag").search(topic, machine_code=machine, top_k=8, source_files=source_files)
-                hits = await asyncio.to_thread(search) if catalog and source_files != [] else None
+                hits = None
+                threeway = getattr(request, "mode", None) == THREEWAY_MODE
+                if threeway and intent.kind:
+                    names = catalog if source_files is None else source_files
+                    source_files = [name for name in names if catalog[name] == intent.kind]
+                if catalog and source_files != []:
+                    search_args = {"machine_code": machine, "top_k": 8, "source_files": source_files}
+                    if threeway:
+                        hits = await service._get_retriever(THREEWAY_MODE).search(topic, **search_args)
+                    else:
+                        def search():
+                            return service._get_retriever("rag").search(topic, **search_args)
+                        hits = await asyncio.to_thread(search)
                 scope = catalog if source_files is None else {name: catalog[name] for name in source_files}
                 candidates = [from_chunk(hit.metadata, hit.text, scope, require_page=True) for hit in hits.items] if hits else []
                 candidates = [c for c in candidates if c and c["excerpt"] and (not intent.kind or catalog[c["name"]] == intent.kind)]
@@ -285,6 +305,6 @@ async def document_reply(service, request, machine, asset_root, read_history):
         return {"document_choices": options}, prompt + "\n\n" + "\n".join(lines)
     except Exception:
         logging.getLogger(__name__).exception("Document command could not be resolved")
-        if OPEN.search(question) and re.search(r"문서|매뉴얼|도면|참조|참고|pdf|페이지|그거", question, re.I):
+        if opening.search(question) and re.search(r"문서|매뉴얼|도면|참조|참고|pdf|페이지|그거", question, re.I):
             return {}, "문서를 확인하지 못했습니다. 문서명이나 참조 번호로 다시 요청해 주세요."
         return None

@@ -17,6 +17,9 @@ import {
   isOperatorRagMode,
   LLM_MODEL_OPTIONS,
   LLM_MODE_OPTIONS,
+  isThreewayMode,
+  restoreLlmMode,
+  supportsThreeway,
   type LlmModel,
   type LlmMode,
 } from "@/constants/llmOptions";
@@ -100,7 +103,10 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
   const selectedMachine = machines.find(machine => machine.machine_code === selectedMachineCode);
   const machineUnavailable = machineStatus !== "ready" || selectionStatus !== "ready" || !selectedMachine?.can_select;
   const featureUnavailable = !machineUnavailable && (
-    selectedPersonaType === "engineer" && selectedLlmMode === "electrical"
+    isThreewayMode(selectedLlmMode)
+      ? selectedPersonaType === "operator" && supportsThreeway(factoryId, selectedMachineCode)
+        ? "" : `${selectedLlmMode}는 연암 M005의 현장 작업자 모드에서 사용할 수 있습니다.`
+      : selectedPersonaType === "engineer" && selectedLlmMode === "electrical"
       ? !selectedMachine?.has_electrical ? "선택한 설비의 전기도면 인덱스가 준비되지 않았습니다." : ""
       : !["ready", "partial"].includes(selectedMachine?.readiness ?? "")
         ? "선택한 장비의 매뉴얼 검색 데이터가 없습니다. 다른 장비 또는 사용 가능한 전기도면 모드를 선택해 주세요."
@@ -189,23 +195,18 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
       if (matchedModel) setSelectedLlmModel(matchedModel.value);
     }
 
-    if (sessionMeta?.llmMode) {
-      // Restore sessions saved before the repair-history mode was renamed.
-      const savedMode = sessionMeta.llmMode === "maintenance" ? "repairHistory" : sessionMeta.llmMode;
-      const matchedMode = LLM_MODE_OPTIONS.find((option) => option.value === savedMode);
-      if (matchedMode) setSelectedLlmMode(matchedMode.value);
-    }
-
     const loaded = await loadSessionMessages(sessionId, sessionMeta?.promptName);
     if (loaded) {
       setSelectedMachineCode(loaded[0]?.machine_code ?? sessionMeta?.machineCode);
       if (sessionMeta?.targetMessageId) setMessageJump({ messageId: sessionMeta.targetMessageId });
       const lastAnswer = loaded.findLast(message => message.role === "assistant");
       const savedPersona = sessionMeta?.personaType ?? lastAnswer?.metadata?.persona_type;
-      const mode = sessionMeta?.llmMode ?? lastAnswer?.llm_mode ?? selectedLlmMode;
+      const mode = restoreLlmMode(sessionMeta?.llmMode || lastAnswer?.llm_mode || selectedLlmMode);
+      const matchedMode = LLM_MODE_OPTIONS.find((option) => option.value === mode);
+      if (matchedMode) setSelectedLlmMode(matchedMode.value);
       const intent = lastAnswer?.metadata?.intent as { type?: string } | undefined;
       const restoredPersona = PERSONA_OPTIONS.find(option => option.value === savedPersona)?.value
-        ?? (mode === "rag" ? "operator" : mode === "ladder" ? "maintenance"
+        ?? (mode === "rag" || isThreewayMode(mode) ? "operator" : mode === "ladder" ? "maintenance"
           : mode === "electrical" ? "engineer" : mode === "cms"
             ? (intent?.type === "root_cause_analysis" ? "engineer" : "manager") : selectedPersonaType);
       isHistorySessionSyncingRef.current = true;
@@ -329,6 +330,7 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
           <FactorySelect disabled={isSessionLoading || isSettingsOpen} onChange={factory => {
             resetToNewSession();
             setRecommendationsEnabled(true);
+            if (isThreewayMode(selectedLlmMode) && factory !== "yunam") setSelectedLlmMode("rag");
             setFactoryId(factory);
           }} />
           <PromptSetting
@@ -342,6 +344,7 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
             onSelectMachineCode={code => {
               if (isSessionLoading || !machines.some(machine => machine.machine_code === code && machine.can_select)) return;
               if (code !== selectedMachineCode) resetToNewSession();
+              if (isThreewayMode(selectedLlmMode) && !supportsThreeway(factoryId, code)) setSelectedLlmMode("rag");
               selectMachine(code);
             }}
             onOpen={handleSettingsOpen}

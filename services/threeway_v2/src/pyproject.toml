@@ -1,0 +1,11 @@
+[project]
+name = "graphrag3way"
+version = "0.1.0"
+description = "Early-fusion RAG over a knowledge graph, tables and figure pages (local LLM)"
+requires-python = ">=3.10"
+
+[tool.setuptools]
+packages = ["graphrag3way"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

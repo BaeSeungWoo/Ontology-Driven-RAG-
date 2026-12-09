@@ -1,0 +1,183 @@
+"""Run g3w on Windows and delegate model inference to the GPU tunnel."""
+
+from contextlib import redirect_stdout
+from functools import lru_cache
+import hashlib
+from itertools import zip_longest
+import json
+import logging
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from graphrag3way.gpu import GPUClient, GPUInferenceError
+
+MODE = "fusion_draft:VMI"
+logger = logging.getLogger(__name__)
+
+@lru_cache(maxsize=1)
+def generator(data_root: Path):
+    sys.path.insert(0, str(ROOT / "original-api"))
+    import eval_lowmem  # noqa: F401  # Apply the original index memory patches.
+    from graphrag3way.cli import _generator
+    import file_backed  # noqa: F401  # Keep the large arrays file-backed.
+
+    pages = data_root / "cache/dhf8000_all/all_pages.pt"
+    engine, _ = _generator(SimpleNamespace(
+        index_dir=data_root / "index/dhf8000_all",
+        mm_emb=pages,
+        mm_query_cache=pages.with_name("q.npz"),
+    ), [], gpu=GPUClient())
+    return engine
+
+
+@lru_cache(maxsize=1)
+def documents(data_root):
+    docs = json.loads((ROOT / "documents.json").read_text(encoding="utf-8-sig"))
+    offsets = json.loads((data_root / "data/dhf8000_all/page_offsets.json").read_text(encoding="utf-8"))
+    if (sorted((d["doc"], d["offset"], d["pages"]) for d in offsets)
+            != sorted((d["bundle_doc"], d["offset"], d["pages"]) for d in docs)):
+        raise ValueError("3way 색인의 문서명 또는 페이지 범위가 M005 PDF 목록과 다릅니다.")
+    return docs
+
+
+def set_scope(engine, selected):
+    """The pipe runs one request at a time. Reset all three candidate masks on each call."""
+    import numpy as np
+
+    service, images = engine.service, engine.multimodal
+    if selected is None:
+        service.passage_scope = service.table_scope = images.page_scope = None
+        return
+    names = {doc["bundle_doc"] for doc in selected}
+    service.passage_scope = np.fromiter((
+        images.chunks[int(content.partition(":")[0])]["source_doc"] in names
+        for content in service.passages["content"]
+    ), dtype=bool)
+    service.table_scope = np.fromiter((
+        Path(table["metadata"]["document_file"]).stem in names for table in service.tables
+    ), dtype=bool)
+    images.page_scope = [i for i, row in enumerate(images.meta) if row["doc_name"] in names]
+
+
+def pdf_evidence(engine, docs, branch, item):
+    from graphrag3way.multimodal import page_span
+
+    kind = "texts"
+    if item["type"] == "passage":
+        position, _, text = item["content"].partition(":")
+        chunk = engine.multimodal.chunks[int(position)]
+        start, end = page_span(chunk["pages"])
+        title = chunk.get("title", "")
+    elif item["type"] == "table":
+        source = item["source"]
+        pages = (source.get("merge") or {}).get("source_pages") or [source["page_no"]]
+        start, end = min(pages), max(pages)
+        title, kind = item["caption"], "tables"
+        table = item["table"]
+        rows = (" | ".join(str(cell) for cell in row) for row in [table["header"], *table["rows"]])
+        text = "\n".join([f"Table: {title}", *rows])
+    else:  # M returns the text or table on an image-retrieved page.
+        source = item["source"]
+        start, end = page_span(source["pages"])
+        title = source["related_section"]
+        if source["table_idx"] is not None:
+            kind = "tables"
+        text = item["content"].removeprefix(f"(page {item['id']}) ")
+
+    doc = next((d for d in docs if d["offset"] < start <= end <= d["offset"] + d["pages"]), None)
+    if doc is None:
+        raise ValueError(f"색인 페이지 {start}-{end}의 원본 PDF를 찾을 수 없습니다.")
+    first, last = start - doc["offset"], end - doc["offset"]
+    page_range = str(first) if first == last else f"{first}-{last}"
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+    return {"id": f"{doc['bundle_doc']}:{page_range}:{digest}", "text": text, "branch": branch,
+            "metadata": {"source_doc_name": Path(doc["filename"]).stem, "page_range": page_range,
+                         "section_title": title, "container_type": kind}}
+
+
+def search(data_root, question, filenames=None, top_k=5):
+    docs = documents(data_root)
+    selected = None
+    if filenames is not None:
+        names = {name.casefold() for name in filenames}
+        selected = [doc for doc in docs if doc["filename"].casefold() in names]
+        if not selected:
+            return []
+    engine = generator(data_root)
+    set_scope(engine, selected)
+    branches = engine.collect_vmi(question, top_k)
+    if engine.failed:
+        raise ValueError(f"3way 검색에 실패했습니다 ({', '.join(engine.failed)}).")
+
+    # Rank within each branch; graph scores, dense similarity and image scores use different scales.
+    ordered = {}
+    for hits in zip_longest(*(branches[label] for label in "IVM")):
+        for label, hit in zip("IVM", hits):
+            if hit is not None:
+                evidence = pdf_evidence(engine, selected or docs, label, hit)
+                ordered.setdefault(evidence["id"], evidence)
+    return list(ordered.values())
+
+
+def answer(data_root, question, emit=None):
+    engine = generator(data_root)
+    set_scope(engine, None)
+    if emit is None:
+        result = engine.answer(question, MODE, top_k=5)
+    else:
+        # src\graphrag3way\generate.py line 478 fusion_draft_vmi
+        result = engine.fusion_draft_vmi(question, top_k=5, emit=emit)
+    if result.get("branch_failed"):
+        raise ValueError(f"3way 검색에 실패했습니다 ({', '.join(result['branch_failed'])}).")
+    if not result["answer"].strip():
+        raise ValueError("3way에서 빈 답변을 반환했습니다.")
+
+    # result["sources"]의 근거를 실제 PDF 문서와 페이지에 연결해 items에 담음
+    docs = documents(data_root)
+    items = []
+    for hit in result["sources"]:
+        try:
+            items.append(pdf_evidence(engine, docs, hit["branch"], hit))
+        except ValueError:
+            logger.warning("Cannot map 3way source %s to a PDF page", hit["id"], exc_info=True)
+
+    # 최종 답변, 검색 건수, PDF근거, 출처 순서를 묶어 main()으로 반환
+    return {"answer": result["answer"], "mode": result["mode"], "retrieved": result["retrieved"], "items": items,
+            "source_order": [[item["branch"], item["type"], item["id"]] for item in result["sources"]]}
+
+
+def main(data_root):
+    output = sys.stdout
+
+    def emit(kind, data):
+        print(json.dumps({"type": kind, "data": data}, ensure_ascii=True), file=output, flush=True)
+
+    for line in sys.stdin:
+        try:
+            request = json.loads(line)
+            operation = request.pop("operation")
+            with redirect_stdout(sys.stderr):
+                if operation == "search":
+                    result = {"items": search(data_root, **request)}
+                else:
+                    result = answer(data_root, request["question"], emit if operation == "stream" else None)
+            emit("result", result)
+        except BrokenPipeError:
+            return
+        except GPUInferenceError as exc:
+            logger.exception("3way GPU inference failed")
+            emit("error", str(exc))
+        except Exception:
+            logger.exception("3way request failed")
+            emit("error", "로컬 3way 엔진이 질문을 처리하지 못했습니다. 실행 로그를 확인해 주세요.")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))
+
+

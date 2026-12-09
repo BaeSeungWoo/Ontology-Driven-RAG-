@@ -1,0 +1,122 @@
+[
+  {
+    "id": "doc03",
+    "bundle_doc": "maint_doosan",
+    "group": "manual",
+    "filename": "연암3(DHF8000, DHF8000 #2) doosan 취급설명서 시방및보수자료 DHF8000-132p.pdf",
+    "pdf_path": "inputs/originPDF/manual/연암3(DHF8000, DHF8000 #2) doosan 취급설명서 시방및보수자료 DHF8000-132p.pdf",
+    "pages": 132,
+    "offset": 0,
+    "sha256": "f0927ead769a115420a6ec806167b423eec30db1ed9dc243997b95332dfcca58"
+  },
+  {
+    "id": "doc02",
+    "bundle_doc": "op_doosan",
+    "group": "manual",
+    "filename": "연암3(DHF8000, DHF8000 #2) doosan 조작설명서 DHF Series MH0023OPK165 -606p.pdf",
+    "pdf_path": "inputs/originPDF/manual/연암3(DHF8000, DHF8000 #2) doosan 조작설명서 DHF Series MH0023OPK165 -606p.pdf",
+    "pages": 606,
+    "offset": 132,
+    "sha256": "00542914b05fa743277ec69d213ce8d49bef59921eb15b30da24c92f87d03bd8"
+  },
+  {
+    "id": "doc01",
+    "bundle_doc": "op_dn",
+    "group": "manual",
+    "filename": "연암3(DHF8000, DHF8000 #2) DN SOLUTIONS DHF series 조작설명서 965p.pdf",
+    "pdf_path": "inputs/originPDF/manual/연암3(DHF8000, DHF8000 #2) DN SOLUTIONS DHF series 조작설명서 965p.pdf",
+    "pages": 965,
+    "offset": 738,
+    "sha256": "c6f8307ab0f859e39b1d788bd4fd363e9ad053b4dbd0f96fdfa3e57a68ced58f"
+  },
+  {
+    "id": "doc04",
+    "bundle_doc": "B-64482EN",
+    "group": "controller",
+    "filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf",
+    "pdf_path": "inputs/originPDF/controller/B-64482EN_05_FS30i31i32i-B Descriptions.pdf",
+    "pages": 532,
+    "offset": 1703,
+    "sha256": "ea4c757a1681a4c86d3d88b7ab665f3d3889314a38d447062a2f9cf94438070e"
+  },
+  {
+    "id": "doc05",
+    "bundle_doc": "B-64483EN",
+    "group": "controller",
+    "filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf",
+    "pdf_path": "inputs/originPDF/controller/B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf",
+    "pages": 614,
+    "offset": 2235,
+    "sha256": "7fc4ef716869e9b285249a4bd07290662b186544dc076f573a98ebaa9cdb8faf"
+  },
+  {
+    "id": "doc06",
+    "bundle_doc": "B-64483EN-1",
+    "group": "controller",
+    "filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf",
+    "pdf_path": "inputs/originPDF/controller/B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf",
+    "pages": 3760,
+    "offset": 2849,
+    "sha256": "2081b7e3ca822a66c71c2aafc9c43344c8e5573bd22a7247117ebadb7f58e4f6"
+  },
+  {
+    "id": "doc07",
+    "bundle_doc": "B-64484KO",
+    "group": "controller",
+    "filename": "B-64484KO_05.PDF",
+    "pdf_path": "inputs/originPDF/controller/B-64484KO_05.PDF",
+    "pages": 2318,
+    "offset": 6609,
+    "sha256": "23ff4f727946ed542066e442ca0ca61d2e251136a5d9962080ef74b9bb5ca40f"
+  },
+  {
+    "id": "doc10",
+    "bundle_doc": "B-64484KO-1",
+    "group": "controller",
+    "filename": "B-64484KO-1_05.PDF",
+    "pdf_path": "inputs/originPDF/controller/B-64484KO-1_05.PDF",
+    "pages": 382,
+    "offset": 8927,
+    "sha256": "e3ffb643d4b39bf3f272e13ebf682db13413ed64dc982711802669667da69a1f"
+  },
+  {
+    "id": "doc11",
+    "bundle_doc": "B-64484KO-2",
+    "group": "controller",
+    "filename": "B-64484KO-2_05.PDF",
+    "pdf_path": "inputs/originPDF/controller/B-64484KO-2_05.PDF",
+    "pages": 406,
+    "offset": 9309,
+    "sha256": "0df19593c956fe1a425f939f3638f6debaec76431ed9f90632f18c8f671d940d"
+  },
+  {
+    "id": "doc08",
+    "bundle_doc": "B-64485KO",
+    "group": "controller",
+    "filename": "B-64485KO_01.PDF",
+    "pdf_path": "inputs/originPDF/controller/B-64485KO_01.PDF",
+    "pages": 792,
+    "offset": 9715,
+    "sha256": "f8f897890731418120950e4d2d2128f2a0f3481ef67d1126ba7a648f85889640"
+  },
+  {
+    "id": "doc09",
+    "bundle_doc": "B-64490KO",
+    "group": "controller",
+    "filename": "B-64490KO_05.PDF",
+    "pdf_path": "inputs/originPDF/controller/B-64490KO_05.PDF",
+    "pages": 728,
+    "offset": 10507,
+    "sha256": "e910b46dc7e9500e43d4db11297198a2665a853a6ba421f761ec7c1af841a988"
+  },
+  {
+    "id": "doc12",
+    "bundle_doc": "B-64513EN",
+    "group": "controller",
+    "filename": "B-64513EN_03_PMC_Programming.PDF",
+    "pdf_path": "inputs/originPDF/controller/B-64513EN_03_PMC_Programming.PDF",
+    "pages": 1798,
+    "offset": 11235,
+    "sha256": "ccd90926423aeae51f71f5960b053e5590b1145c38545ab39f413e556b8d1dfb"
+  }
+]

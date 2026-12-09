@@ -6,7 +6,7 @@ import { canUseRagPreset } from "@/services/promptApi";
 import { usePrompt } from "@/hooks/usePrompt";
 import type { MachineInfo, PromptSelectableRow } from "@/types/prompt";
 import type { LlmModel, LlmMode } from "@/constants/llmOptions";
-import { isOperatorRagMode, LLM_MODEL_OPTIONS, LLM_MODE_OPTIONS } from "@/constants/llmOptions";
+import { isOperatorRagMode, isThreewayMode, LLM_MODEL_OPTIONS, LLM_MODE_OPTIONS, supportsThreeway } from "@/constants/llmOptions";
 import { PERSONA_OPTIONS, type PersonaType } from "@/constants/personaOptions";
 import RagPromptEditor from "./ragPromptEditor";
 import MachineInfoPanel from "./machineInfoPanel";
@@ -105,7 +105,8 @@ export default function PromptListModal({
                       type="radio"
                       name="llmModel"
                       value={option.value}
-                      checked={selectedLlmModel === option.value}
+                      checked={(isThreewayMode(selectedLlmMode) ? "vllm_config" : selectedLlmModel) === option.value}
+                      disabled={isThreewayMode(selectedLlmMode)}
                       onChange={() => onSelectLlmModel(option.value)}
                     />
                     <span>{option.label}</span>
@@ -134,11 +135,14 @@ export default function PromptListModal({
               <p className={styles.llmGuideTitle}>사용 LLM 모드 선택</p>
               <div className={styles.llmRadioGroup}>
                 {LLM_MODE_OPTIONS.map((option) => {
+                  if (isThreewayMode(option.value) &&
+                    (selectedPersonaType !== "operator" || !supportsThreeway(factoryId, selectedMachineCode))) return null;
                   const disabled = legacyFactory
                     ? (option.value === "electrical" && !electricalAvailable) || (option.value === "cms" && selectedPersonaType !== "manager")
                     : selectedPersonaType === "engineer"
                     ? option.value !== "electrical" || !electricalAvailable
-                    : !(selectedPersonaType === "operator" && isOperatorRagMode(factoryId, option.value));
+                    : !(selectedPersonaType === "operator" &&
+                      (isThreewayMode(option.value) || isOperatorRagMode(factoryId, option.value)));
                   return (
                     <label key={option.value} className={`${styles.llmRadioItem} ${disabled ? styles.llmRadioItemDisabled : ""}`}>
                       <input
@@ -165,6 +169,9 @@ export default function PromptListModal({
               </p>
               {selectedLlmMode === "electrical" && (
                 <p className={styles.llmGuideDesc}>공유 엔진으로 비교하려면 질문 앞에 [공유엔진]을 붙이세요.</p>
+              )}
+              {isThreewayMode(selectedLlmMode) && (
+                <p className={styles.llmGuideDesc}>Windows의 3way 엔진이 매뉴얼을 검색하고, GPU 서버의 Qwen3-VL로 생성한 답변을 실시간으로 표시합니다. 참고 근거에서 PDF 페이지를 열 수 있습니다.</p>
               )}
               {factoryId === "waff" && selectedLlmMode === "rag" && (
                 <p className={styles.llmGuideDesc}>매뉴얼 근거로 먼저 답변하고, 관련 현장 사례가 있으면 당시 증상과 조치를 답변 끝에 표시합니다.</p>
