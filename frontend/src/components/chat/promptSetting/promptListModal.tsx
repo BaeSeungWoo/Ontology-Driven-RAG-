@@ -6,7 +6,7 @@ import { canUseRagPreset } from "@/services/promptApi";
 import { usePrompt } from "@/hooks/usePrompt";
 import type { MachineInfo, PromptSelectableRow } from "@/types/prompt";
 import type { LlmModel, LlmMode } from "@/constants/llmOptions";
-import { isOperatorRagMode, isThreewayMode, LLM_MODEL_OPTIONS, LLM_MODE_OPTIONS, supportsThreeway } from "@/constants/llmOptions";
+import { isOperatorRagMode, isThreewayMode, LLM_MODEL_OPTIONS, LLM_MODE_OPTIONS } from "@/constants/llmOptions";
 import { PERSONA_OPTIONS, type PersonaType } from "@/constants/personaOptions";
 import RagPromptEditor from "./ragPromptEditor";
 import MachineInfoPanel from "./machineInfoPanel";
@@ -136,7 +136,7 @@ export default function PromptListModal({
               <div className={styles.llmRadioGroup}>
                 {LLM_MODE_OPTIONS.map((option) => {
                   if (isThreewayMode(option.value) &&
-                    (selectedPersonaType !== "operator" || !supportsThreeway(factoryId, selectedMachineCode))) return null;
+                    (selectedPersonaType !== "operator" || !machines.find(machine => machine.machine_code === selectedMachineCode)?.has_threeway)) return null;
                   const disabled = legacyFactory
                     ? (option.value === "electrical" && !electricalAvailable) || (option.value === "cms" && selectedPersonaType !== "manager")
                     : selectedPersonaType === "engineer"

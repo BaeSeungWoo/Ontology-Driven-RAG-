@@ -14,10 +14,17 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from graphrag3way.bundle import read_bundle
 from graphrag3way.gpu import GPUClient, GPUInferenceError
 
 MODE = "fusion_draft:VMI"
 logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=1)
+def bundle_contents(data_root: Path):
+    return read_bundle(data_root, legacy_catalog=ROOT / "documents.json")
+
 
 @lru_cache(maxsize=1)
 def generator(data_root: Path):
@@ -26,23 +33,18 @@ def generator(data_root: Path):
     from graphrag3way.cli import _generator
     import file_backed  # noqa: F401  # Keep the large arrays file-backed.
 
-    pages = data_root / "cache/dhf8000_all/all_pages.pt"
+    corpus, _ = bundle_contents(data_root)
+    pages = data_root / "cache" / corpus / "all_pages.pt"
     engine, _ = _generator(SimpleNamespace(
-        index_dir=data_root / "index/dhf8000_all",
+        index_dir=data_root / "index" / corpus,
         mm_emb=pages,
         mm_query_cache=pages.with_name("q.npz"),
     ), [], gpu=GPUClient())
     return engine
 
 
-@lru_cache(maxsize=1)
 def documents(data_root):
-    docs = json.loads((ROOT / "documents.json").read_text(encoding="utf-8-sig"))
-    offsets = json.loads((data_root / "data/dhf8000_all/page_offsets.json").read_text(encoding="utf-8"))
-    if (sorted((d["doc"], d["offset"], d["pages"]) for d in offsets)
-            != sorted((d["bundle_doc"], d["offset"], d["pages"]) for d in docs)):
-        raise ValueError("3way 색인의 문서명 또는 페이지 범위가 M005 PDF 목록과 다릅니다.")
-    return docs
+    return bundle_contents(data_root)[1]
 
 
 def set_scope(engine, selected):
@@ -125,6 +127,7 @@ def search(data_root, question, filenames=None, top_k=5):
 
 
 def answer(data_root, question, emit=None):
+    docs = documents(data_root)
     engine = generator(data_root)
     set_scope(engine, None)
     if emit is None:
@@ -138,7 +141,8 @@ def answer(data_root, question, emit=None):
         raise ValueError("3way에서 빈 답변을 반환했습니다.")
 
     # result["sources"]의 근거를 실제 PDF 문서와 페이지에 연결해 items에 담음
-    docs = documents(data_root)
+    if emit is not None and result["sources"]:
+        emit("progress", {"stage": "citations", "message": "인용할 문서와 페이지를 연결하는 중"})
     items = []
     for hit in result["sources"]:
         try:
@@ -162,6 +166,10 @@ def main(data_root):
             request = json.loads(line)
             operation = request.pop("operation")
             with redirect_stdout(sys.stderr):
+                if operation == "prepare":
+                    generator(data_root).service.prepare_integrated()
+                    emit("ready", {})
+                    continue
                 if operation == "search":
                     result = {"items": search(data_root, **request)}
                 else:

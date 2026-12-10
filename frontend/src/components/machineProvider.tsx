@@ -28,6 +28,7 @@ export type Machine = {
   document_count: number;
   has_ladder: boolean;
   has_electrical: boolean;
+  has_threeway?: boolean;
 };
 
 // 사용자가 등록한 테스트 데이터 목록. 실제 검색 가능 여부는 장비 선택 후 확인한다.

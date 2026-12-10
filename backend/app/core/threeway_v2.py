@@ -3,41 +3,68 @@
 import asyncio
 from contextlib import aclosing
 import json
+import logging
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
+from time import monotonic
 
 from fastapi import HTTPException
+import psutil
 
+from app.core.threeway_worker_pool import GIB, WorkerPool
 from app.factories.config import CONFIGS
+from app.factories.machines import load_machine_info
+from pipeline.ingestion.machine_resolver import machine_documents
+from services.threeway_v2.src.graphrag3way.bundle import read_bundle
 
 
 MODE = "3wayVer2"
 ROOT = Path(__file__).resolve().parents[3]
-DATA = ROOT / "pipeline/data/3way"
-DEFAULT_BUNDLE = DATA / "releases/yunam-m005-bge-m3-5b4f52f20f04-input"
+DATA = ROOT / "pipeline/data"
 WORKER = ROOT / "services/threeway_v2/worker.py"
-_lock = asyncio.Lock()
-_worker = None
+WORKER_TIMEOUT = 600
+log = logging.getLogger(__name__)
+_pool: WorkerPool | None = None
 
 
-def supports_threeway(factory_id: str, machine_code: str) -> bool:
-    return factory_id == "yunam" and machine_code == "M005"
+def supports_threeway(factory_id: str, machine_code: str, machine: dict) -> bool:
+    try:
+        registered_bundle(factory_id, machine_code, machine)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return True
 
 
-def start_worker():
-    bundle = Path(os.environ.get("THREEWAY_V2_DATA_ROOT", DEFAULT_BUNDLE)).resolve()
-    required = ("data/dhf8000_all/page_offsets.json", "index/dhf8000_all/manifest.json",
-                "cache/dhf8000_all/all_pages.pt", "cache/dhf8000_all/all_pages.meta.parquet")
-    if not all((bundle / name).is_file() for name in required):
-        raise HTTPException(503, "3way의 로컬 DHF8000 색인을 찾을 수 없습니다. THREEWAY_V2_DATA_ROOT를 확인해 주세요.")
+def bundle_for(factory_id: str, machine_code: str) -> Path:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", factory_id) or not re.fullmatch(r"M[0-9]+", machine_code):
+        raise ValueError("3way 공장 또는 장비 코드를 확인해 주세요.")
+    bundle = DATA / factory_id / "threeway_v2" / machine_code
+    if (factory_id, machine_code) == ("yunam", "M005"):
+        bundle = Path(os.environ.get("THREEWAY_V2_DATA_ROOT") or bundle)
+    return bundle.resolve()
+
+
+def registered_bundle(factory_id: str, machine_code: str, machine: dict) -> Path:
+    bundle = bundle_for(factory_id, machine_code)
+    expected = {name.casefold() for group in ("manual", "controller") for name in machine_documents(machine, group)}
+    if not expected:
+        raise ValueError("장비에 매뉴얼 또는 컨트롤러 문서가 등록되지 않았습니다.")
+    legacy = WORKER.with_name("documents.json") if (factory_id, machine_code) == ("yunam", "M005") else None
+    _, docs = read_bundle(bundle, legacy_catalog=legacy)
+    if {doc["filename"].casefold() for doc in docs} != expected:
+        raise ValueError("3way 번들의 PDF 목록이 장비 등록 문서와 일치하지 않습니다.")
+    return bundle
+
+
+def start_worker(bundle):
     model = CONFIGS["vllm_config"].llm
-    env = {**os.environ, "PYTHONUTF8": "1",
-           "PYTHONPATH": os.pathsep.join(filter(None, (os.environ.get("PYTHONPATH"), str(DATA / "runtime_deps"))))}
+    env = {**os.environ, "PYTHONUTF8": "1", "GRAPHRAG_REWRITE_CACHE": str(bundle / "cache/rewrite.json"),
+           "PYTHONPATH": os.pathsep.join(filter(None, (os.environ.get("PYTHONPATH"), str(DATA / "3way/runtime_deps"))))}
     defaults = {
         "GRAPHRAG_LLM_BASE_URL": model.base_url, "GRAPHRAG_LLM_MODEL": model.model_name,
-        "GRAPHRAG_REWRITE_CACHE": str(bundle / "cache/rewrite.json"),
         "GRAPHRAG_ANSWER_NOTE": "Answer in Korean.", "GRAPHRAG_PROMPTS": "v2",
         "GRAPHRAG_TABLE_ROWS": "records", "GRAPHRAG_A_REWRITE": "1", "GRAPHRAG_B_REWRITE": "1",
         "GRAPHRAG_A_POOL": "20", "GRAPHRAG_C_SELECT": "rerank", "GRAPHRAG_C_TABLES": "1",
@@ -53,11 +80,7 @@ def start_worker():
     )
 
 
-async def stop_threeway_v2():
-    global _worker
-    worker, _worker = _worker, None
-    if worker is None:
-        return
+async def stop_worker(worker):
     if worker.poll() is None and os.name == "nt":
         await asyncio.to_thread(
             subprocess.run, ["taskkill", "/PID", str(worker.pid), "/T", "/F"],
@@ -70,38 +93,100 @@ async def stop_threeway_v2():
     worker.stdout.close()
 
 
-async def worker_events(operation, **payload):
-    global _worker
-    if _lock.locked():
-        raise HTTPException(429, "3way가 다른 질문을 처리하고 있습니다.")
-    async with _lock:
-        completed = False
-        try:
-            if _worker is None or _worker.poll() is not None:
-                await stop_threeway_v2()
-                _worker = start_worker()
-            worker = _worker
-            # 워커에 operation="stream"과 질문을 json 한줄로 보냄
-            worker.stdin.write((json.dumps({"operation": operation, **payload}) + "\n").encode("ascii"))
-            worker.stdin.flush()
-            while True:
-                line = await asyncio.wait_for(asyncio.to_thread(worker.stdout.readline), timeout=600)
-                event = json.loads(line)
-                if event["type"] in {"result", "error"}:
-                    completed = True
-                    if event["type"] == "error":
-                        raise HTTPException(502, event["data"])
-                    yield event
-                    return
-                if event["type"] in {"token", "replace"}:
-                    yield event
-        except TimeoutError as exc:
-            raise HTTPException(504, "로컬 3way 응답 시간이 초과되었습니다.") from exc
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            raise HTTPException(503, "로컬 3way 작업 프로세스와 통신하지 못했습니다.") from exc
-        finally:
-            if not completed:
-                await stop_threeway_v2()
+def send_request(worker, operation, **payload):
+    worker.stdin.write((json.dumps({"operation": operation, **payload}) + "\n").encode("ascii"))
+    worker.stdin.flush()
+
+
+async def read_event(worker):
+    async with asyncio.timeout(WORKER_TIMEOUT):
+        line = await asyncio.to_thread(worker.stdout.readline)
+    return json.loads(line)
+
+
+async def prepare_worker(bundle):
+    worker = start_worker(bundle)
+    try:
+        send_request(worker, "prepare")
+        event = await read_event(worker)
+        if event["type"] == "error":
+            raise HTTPException(502, event["data"])
+        if event["type"] != "ready":
+            raise ValueError("3way worker did not acknowledge preparation")
+    except TimeoutError as exc:
+        await stop_worker(worker)
+        raise HTTPException(504, "로컬 3way 워커 준비 시간이 초과되었습니다.") from exc
+    except BaseException:
+        await stop_worker(worker)
+        raise
+    return worker
+
+
+def worker_pool():
+    global _pool
+    if _pool is None:
+        _pool = WorkerPool(
+            prepare_worker, stop_worker, available_bytes=lambda: psutil.virtual_memory().available,
+            max_workers=int(os.getenv("THREEWAY_V2_MAX_WORKERS", "2")),
+            max_active=int(os.getenv("THREEWAY_V2_MAX_ACTIVE", "1")),
+            queue_size=int(os.getenv("THREEWAY_V2_QUEUE_SIZE", "4")),
+            queue_timeout=int(os.getenv("THREEWAY_V2_QUEUE_TIMEOUT", "120")),
+            worker_bytes=int(os.getenv("THREEWAY_V2_WORKER_GIB", "7")) * GIB,
+            headroom_bytes=int(os.getenv("THREEWAY_V2_HEADROOM_GIB", "1")) * GIB,
+        )
+    return _pool
+
+
+async def stop_threeway_v2():
+    global _pool
+    if _pool is not None:
+        await _pool.close()
+        _pool = None
+
+
+async def worker_events(operation, *, factory_id: str, machine_code: str, **payload):
+    started = monotonic()
+    try:
+        machine = load_machine_info(factory_id=factory_id).get(machine_code, {})
+        bundle = registered_bundle(factory_id, machine_code, machine)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(409, "선택한 공장과 장비에 맞는 3way 번들이 준비되지 않았습니다.") from exc
+    pool = worker_pool()
+    if operation == "stream":
+        yield {"type": "progress", "data": {"stage": "queue", "message": "질문 처리 순서를 기다리는 중"}}
+    async with pool.admission(bundle) as (loading, ready):
+        show_loading = loading and operation == "stream"
+        if show_loading:
+            yield {"type": "metadata", "data": {"threeway_phase": "loading_index"}}
+            yield {"type": "progress", "data": {"stage": "loading_index", "message": "답변에 필요한 자료를 불러오는 중"}}
+        worker = await asyncio.shield(ready)
+    completed = False
+    first_fragment = False
+    try:
+        send_request(worker, operation, **payload)
+        if show_loading:
+            yield {"type": "metadata", "data": {"threeway_phase": "answering"}}
+        while True:
+            event = await read_event(worker)
+            if event["type"] in {"result", "error"}:
+                completed = True
+                if event["type"] == "error":
+                    raise HTTPException(502, event["data"])
+                yield event
+                return
+            if event["type"] == "progress" and operation == "stream":
+                yield event
+            elif event["type"] in {"token", "replace"}:
+                if not first_fragment and event["data"].strip():
+                    log.info("3way first fragment bundle=%s elapsed_s=%.3f", bundle, monotonic() - started)
+                    first_fragment = True
+                yield event
+    except TimeoutError as exc:
+        raise HTTPException(504, "로컬 3way 응답 시간이 초과되었습니다.") from exc
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(503, "로컬 3way 작업 프로세스와 통신하지 못했습니다.") from exc
+    finally:
+        pool.release(bundle, worker, reusable=completed)
 
 
 async def invoke(operation, **payload):
@@ -109,8 +194,9 @@ async def invoke(operation, **payload):
         return (await anext(events))["data"]
 
 
-async def search_threeway_v2(question, *, filenames=None, top_k=5):
-    result = await invoke("search", question=question, filenames=filenames, top_k=top_k)
+async def search_threeway_v2(question, *, factory_id: str, machine_code: str, filenames=None, top_k=5):
+    result = await invoke("search", question=question, filenames=filenames, top_k=top_k,
+                          factory_id=factory_id, machine_code=machine_code)
     return result["items"]
 
 
@@ -125,13 +211,13 @@ def answer_metadata(result):
             "threeway_source_order": result["source_order"]}
 
 
-async def answer_threeway_v2(question):
-    result = await invoke("answer", question=question)
+async def answer_threeway_v2(question, *, factory_id: str, machine_code: str):
+    result = await invoke("answer", question=question, factory_id=factory_id, machine_code=machine_code)
     return {"answer": result["answer"], "metadata": answer_metadata(result)}
 
 
-async def stream_threeway_v2(question):
-    async with aclosing(worker_events("stream", question=question)) as events:
+async def stream_threeway_v2(question, *, factory_id: str, machine_code: str):
+    async with aclosing(worker_events("stream", question=question, factory_id=factory_id, machine_code=machine_code)) as events:
         async for event in events:
             if event["type"] == "result":
                 result = event["data"]

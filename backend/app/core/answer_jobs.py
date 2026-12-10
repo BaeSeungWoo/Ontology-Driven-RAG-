@@ -4,7 +4,7 @@ from contextlib import aclosing
 import json
 import logging
 import re
-from time import time
+from time import monotonic, time
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -21,6 +21,7 @@ class AnswerJob:
         self.content = ""
         self.status = "running"
         self.started = int(time() * 1000)
+        self.started_monotonic = monotonic()
         self.metadata = {"generation_id": uuid4().hex, "persona_type": persona}
         self.mode = mode
         if mode == "electrical":
@@ -33,8 +34,14 @@ class AnswerJob:
         self.changed.set()
         self.changed = asyncio.Event()
 
+    def elapsed_ms(self):
+        return int((monotonic() - self.started_monotonic) * 1000)
+
     def snapshot(self):
-        return {"message_id": self.message_id, "content": self.content, "metadata": self.metadata,
+        metadata = self.metadata
+        if self.mode == "3wayVer2" and "elapsed_ms" not in metadata:
+            metadata = {**metadata, "elapsed_ms": self.elapsed_ms()}
+        return {"message_id": self.message_id, "content": self.content, "metadata": metadata,
                 "status": self.status}
 
     async def stream(self):
@@ -68,6 +75,8 @@ class AnswerJob:
                     elif event["type"] == "progress":
                         entry = dict(value) if isinstance(value, dict) else {"message": value}
                         entry["at"] = int(time() * 1000)
+                        if self.mode == "3wayVer2":
+                            entry["elapsed_ms"] = self.elapsed_ms()
                         history = self.metadata.setdefault("progress_history", [])
                         if history and history[-1]["message"] == entry["message"]:
                             history[-1].update(entry)
@@ -89,7 +98,9 @@ class AnswerJob:
         # Once generation ends, cancellation must not interrupt the DB commit.
         self.stopping = True
         now = int(time() * 1000)
-        self.metadata.update(generation_status=status, elapsed_ms=now - self.started)
+        self.metadata.pop("threeway_phase", None)
+        elapsed_ms = self.elapsed_ms() if self.mode == "3wayVer2" else now - self.started
+        self.metadata.update(generation_status=status, elapsed_ms=elapsed_ms)
         if status != "completed":
             self.metadata["request_failed"] = True
         if self.mode == "electrical":

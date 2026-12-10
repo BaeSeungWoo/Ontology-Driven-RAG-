@@ -9,11 +9,12 @@ class ThreewayRetriever:
         self.config = config
 
     async def search(self, query, top_k=5, machine_code="ALL", *, source_files=None):
-        if not supports_threeway(self.config.id, machine_code):
+        if not supports_threeway(self.config.id, machine_code, self.config.machines.get(machine_code, {})):
             raise ValueError("3way Ver2 검색에 해당하는 장비가 아닙니다.")
         if source_files == []:
             return RetrievalResult(items=[])
-        hits = await search_threeway_v2(query, filenames=source_files, top_k=top_k)
+        hits = await search_threeway_v2(query, filenames=source_files, top_k=top_k,
+                                        factory_id=self.config.id, machine_code=machine_code)
         return RetrievalResult(items=[
             RetrievalItem(id=hit["id"], text=hit["text"], score=None,
                           metadata={**hit["metadata"], "source_kind": "threeway", "chunk_id": hit["id"]},

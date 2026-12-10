@@ -26,6 +26,12 @@ from typing import Any, Callable
 from . import settings, timing
 from .gpu import GPUInferenceError
 
+
+def _progress(emit, stage: str, message: str) -> None:
+    if emit is not None:
+        emit("progress", {"stage": stage, "message": message})
+
+
 SYSTEM_SINGLE = (
     "Answer using only the provided passages and tables. If the answer is not supported, "
     "say you cannot determine it. Cite source numbers in square brackets.")
@@ -477,7 +483,7 @@ class Generator:
 
     #region collect_vmi
     # i-v-m 의 순서로 검색을 호출, 결과는 v-m-i 순서로 돌려줌. i를 먼저 실행하기에 v와 m이 i에서 이미 찾은 자료를 참고 가능함
-    def collect_vmi(self, question: str, top_k: int, use: str = "VMI") -> dict[str, list[dict]]:
+    def collect_vmi(self, question: str, top_k: int, use: str = "VMI", *, emit=None) -> dict[str, list[dict]]:
         out: dict[str, list[dict]] = {} # out[I], out[V], out[M]
         self._vmi_scorer()  # 후보의 순위를 다시 매길 점수 함수 준비
         self.failed = []    # 질문에서 실패한 검색 경로를 기록함
@@ -497,6 +503,7 @@ class Generator:
 
         # I 검색 실행
         if "I" in use:
+            _progress(emit, "integrated_search", "문서의 관계와 표에서 근거를 검색하는 중")
             run("I", lambda: self._integrated(question, ki)) # 반환한 문단과 표를 out["I"] 에 적재
         # 본문 집합 생성
         texts = lambda k: {STRIP_IDX.sub("", it["content"], count=1)                         # noqa: E731
@@ -504,11 +511,13 @@ class Generator:
 
         # V 검색 실행
         if "V" in use:
+            _progress(emit, "text_search", "관련 문장을 검색하는 중")
             # V_EXCLUDE는 I에서 찾은 문단을 _vanilla에 넘겨 중복을 줄임
             run("V", lambda: self._vanilla(question, kv, texts("I") if settings.V_EXCLUDE else set()))
 
         # M 검색 준비
         if "M" in use and self.multimodal is not None:
+            _progress(emit, "page_search", "페이지 이미지에서 관련 근거를 찾는 중")
             # M에서 중복 후보를 걸러낼 때 사용
             have = texts("I") | texts("V") # have에 I, V 문단을 적재
             tabs = {it["id"] for it in out.get("I", []) if it["type"] == "table"} # tabs에 I의 표 ID를 적재
@@ -569,13 +578,14 @@ class Generator:
     #region Fusion_draft_VMI
     def fusion_draft_vmi(self, question: str, top_k: int = 5, use: str = "VMI", *, emit=None) -> dict:
         # cllect_vmi 로 자료를 검색, 경로별 결과를 branchs에 적재.
-        branches = self.collect_vmi(question, top_k, use)
+        branches = self.collect_vmi(question, top_k, use, emit=emit)
 
         # 스트리밍 중이고, self.failed에 실패한 검색경로가 있으면, 빈 answer와 실패 정보가 담긴 결과를 반환하여 오류처리
         if emit is not None and self.failed:
             return self._result_vmi(question, f"fusion_draft:{use}", branches, answer="")
 
         # 검색결과를 프롬프트에 넣을 문자열 ctx로 변환. [V], [M], [I] 섹션을 만들고, 설정된 분량에 맞춰 근거 텍스트를 정리
+        _progress(emit, "draft", "검색한 근거로 답변 초안을 작성하는 중")
         ctx = self.context_vmi(branches)
 
         # d1 : 첫번째 초안 / d2 : 두번째 초안
@@ -593,6 +603,7 @@ class Generator:
                                                 + "\n\n".join(blocks))).strip()
         # ID_HOP 설정이 켜져 있으면 부품/항목 번호로 추가 검색을 시작하고 걸린시간을 측정
         if settings.ID_HOP:
+            _progress(emit, "extra_search", "부품과 항목 번호의 추가 근거를 찾는 중")
             with timing.stage("G.hop"):
                 have = {STRIP_IDX.sub("", it["content"], count=1) for k in "VI" for it in branches.get(k) or []
                         if it["type"] == "passage"}
@@ -605,6 +616,7 @@ class Generator:
                 ctx = self.context_vmi(branches)
 
         # ctx, 질문, 초안1, 초안2를 합쳐 최종 답변용 프롬프트를 생성
+        _progress(emit, "final_answer", "최종 답변을 작성하는 중")
         user = f"{ctx}\n\nQuestion: {question}\n\n=== Draft 1 ===\n{d1}\n\n=== Draft 2 ===\n{d2 or '(none)'}"
 
         with timing.stage("G.final"):
@@ -613,9 +625,11 @@ class Generator:
         
         # 최종답변 검사
         if settings.ID_CHECK:
+            _progress(emit, "review", "답변에 나온 부품과 항목 번호를 확인하는 중")
             # 질문, 매뉴얼의 문단/표 에서도 찾을 수 없는 부품/항목 번호가 있으면 bad에 적재
             bad = self.unknown_ids(final, question)
             if bad:
+                _progress(emit, "revise", "확인된 근거를 바탕으로 답변을 고치는 중")
                 with timing.stage("G.recheck"):
                     # 잘못된 답변을 비워줌
                     if emit is not None:

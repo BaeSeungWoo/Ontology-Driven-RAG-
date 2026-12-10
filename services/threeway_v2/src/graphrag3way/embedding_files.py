@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,19 @@ def _array_path(source: Path) -> Path:
     return source.with_name(f"{source.stem}.{stat.st_size}.{stat.st_mtime_ns}.npy")
 
 
+def _portable_path(source: Path) -> Path:
+    with source.open("rb") as stream:
+        size = stream.seek(0, os.SEEK_END)
+        stream.seek(-8, os.SEEK_END)
+        trailer = stream.read(8)
+        length = int.from_bytes(trailer[:4], "little")
+        if trailer[4:] != b"PAR1" or not 0 < length <= size - 8:
+            raise ValueError(f"Invalid Parquet footer: {source}")
+        stream.seek(-8 - length, os.SEEK_END)
+        fingerprint = hashlib.sha256(stream.read(length)).hexdigest()
+    return source.with_name(f"{source.stem}.{size}.{fingerprint}.npy")
+
+
 def _open_array(path: Path, rows: int, width: int) -> np.memmap | None:
     try:
         values = np.load(path, mmap_mode="r", allow_pickle=False)
@@ -31,14 +45,15 @@ def _open_array(path: Path, rows: int, width: int) -> np.memmap | None:
 def open_prepared_embeddings(source: Path, *, rows: int, width: int) -> np.memmap | None:
     """Open only a usable sidecar for the current Parquet file."""
     try:
-        path = _array_path(source)
-    except OSError:
+        values = _open_array(_array_path(source), rows, width)
+        return values if values is not None else _open_array(_portable_path(source), rows, width)
+    except (OSError, ValueError):
         return None
-    return _open_array(path, rows, width)
 
 
-def _prepare(source: Path, width: int) -> Path:
-    target = _array_path(source)
+def _prepare(source: Path, width: int, portable: bool) -> Path:
+    identity = _array_path(source)
+    target = _portable_path(source) if portable else identity
     temporary = None
     try:
         with pq.ParquetFile(source) as parquet:
@@ -66,7 +81,7 @@ def _prepare(source: Path, width: int) -> Path:
                 if written != rows:
                     raise ValueError(f"Wrong embedding row count in {source}")
 
-        if _array_path(source) != target:
+        if _array_path(source) != identity:
             raise ValueError(f"Embedding source changed during preparation: {source}")
         os.replace(temporary, target)
         return target
@@ -75,17 +90,19 @@ def _prepare(source: Path, width: int) -> Path:
             temporary.unlink(missing_ok=True)
 
 
-def prepare_embeddings(index_dir: Path) -> list[Path]:
+def prepare_embeddings(index_dir: Path, *, portable: bool = False) -> list[Path]:
     """Write each store using bounded Parquet batches and preserve its row order."""
     manifest = json.loads((index_dir / "manifest.json").read_text(encoding="utf-8"))
     model_dir = index_dir / manifest["hipporag_model_dir"]
     width = int(manifest["embedding_dim"])
-    return [_prepare(model_dir / f"{kind}_embeddings/vdb_{kind}.parquet", width)
+    return [_prepare(model_dir / f"{kind}_embeddings/vdb_{kind}.parquet", width, portable)
             for kind in ("entity", "chunk", "fact")]
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("index_dir", type=Path, help="3way index directory containing manifest.json")
-    for path in prepare_embeddings(parser.parse_args().index_dir):
+    parser.add_argument("--portable", action="store_true", help="Support bundles extracted with different timestamps")
+    args = parser.parse_args()
+    for path in prepare_embeddings(args.index_dir, portable=args.portable):
         print(path)

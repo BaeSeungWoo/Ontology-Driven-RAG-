@@ -78,6 +78,16 @@ class SearchService:
             self._hippo = h
         return self._hippo
 
+    def prepare_integrated(self) -> None:
+        self.hippo()
+        self._transition_for(True)
+
+    def _transition_for(self, integrated: bool) -> tuple:
+        if integrated not in self._transition:
+            with timing.stage("load.transition"):
+                self._transition[integrated] = transition_matrix(self.graph_dir, integrated)
+        return self._transition[integrated]
+
     # ------------------------------------------------------------------ seeds
     def _query_vec(self, question: str) -> np.ndarray:
         if self.gpu is not None:
@@ -152,16 +162,14 @@ class SearchService:
             seed = self.text_seed(question) if seed_type == "text" else self.table_seed(question)
 
         # 처음 표 검색시에는 self._transition[False]에 그래프 전이 행렬을 저장
-        if integrated not in self._transition:
-            with timing.stage("load.transition"):
-                self._transition[integrated] = transition_matrix(self.graph_dir, integrated)
+        transition = self._transition_for(integrated)
 
         # 표 검색용 DAMP_TABLE 옵션을 선택. PPR에서 그래프 연결을 따라 점수를 전파하는 정도에 영향을 줌
         damping = self.damping_integrated if integrated else settings.DAMP_TABLE
 
         with timing.stage(f"{br}.ppr"):
             # ppr 실행. 그래프의 연결관계를 반영해 노드별 최종 점수를 계산
-            scores = ppr(*self._transition[integrated], seed, damping)
+            scores = ppr(*transition, seed, damping)
         
         tables = scores[self.table_offset:] # 전체 노드 점수에서 표 노드의 점수만 꺼냄. tables에는 점수만 담겨있음
         cand = np.concatenate([scores[self.passage_idx], tables]) if integrated else tables # cand = tables
@@ -192,11 +200,9 @@ class SearchService:
         """One integrated-graph PPR (passages + tables), returned as (top kp passages, top kt tables)."""
         with timing.stage("I.seed"):
             seed = self.text_seed(question) if seed_type == "text" else self.table_seed(question)
-        if True not in self._transition:
-            with timing.stage("load.transition"):
-                self._transition[True] = transition_matrix(self.graph_dir, True)
+        transition = self._transition_for(True)
         with timing.stage("I.ppr"):
-            scores = ppr(*self._transition[True], seed, self.damping_integrated)
+            scores = ppr(*transition, seed, self.damping_integrated)
         ps, ts = scores[self.passage_idx], scores[self.table_offset:]
         passages, tables = np.argsort(-ps, kind="stable"), np.argsort(-ts, kind="stable")
         if self.passage_scope is not None:

@@ -19,7 +19,8 @@ export type ChatChunk = {
 
 export type ChatMetadata = Record<string, unknown> & {
   ui_action?: { type: "open_document"; document: ResolvedDocument };
-  progress_history?: { message: string; detail?: string; at: number }[];
+  threeway_phase?: "loading_index" | "answering";
+  progress_history?: { message: string; detail?: string; at: number; stage?: string; elapsed_ms?: number }[];
   progress_started_at?: number;
   progress_updated_at?: number;
   progress_finished_at?: number;

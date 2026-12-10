@@ -215,7 +215,7 @@ class RAGService:
         rag_rules: dict[str, str] | None = None,
     ):
         if mode == THREEWAY_MODE:
-            async with aclosing(stream_threeway_v2(question)) as stream:
+            async with aclosing(stream_threeway_v2(question, factory_id=self.config.id, machine_code=effective_machine_code)) as stream:
                 async for event in stream:
                     yield event
             return
@@ -431,7 +431,7 @@ class RAGService:
         effective_machine_code: str = "ALL",
     ) -> dict[str, Any]:
         if mode == THREEWAY_MODE:
-            return await answer_threeway_v2(question)
+            return await answer_threeway_v2(question, factory_id=self.config.id, machine_code=effective_machine_code)
         messages, imgs, tables, chunks, intent = await self.prepare_ask_context(
             session_id=session_id,
             question=question,
