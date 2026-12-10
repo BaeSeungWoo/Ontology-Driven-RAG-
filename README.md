@@ -370,7 +370,7 @@ python pipeline/import_factory_graph.py C:\path\to\equipment_delivery yunam
 
 풍산은 `poongsan`, 율곡은 `yulkok`을 지정합니다. 배포할 때는 각 공장의 `delivery` 전체를 복사하고 백엔드를 재시작합니다. 질문 분석에는 채팅 세션의 모델을, 근거 검색에는 TF-IDF와 납품 그래프의 Personalized PageRank를 사용합니다.
 
-### 연암 M005의 3way Ver2
+### 장비별 3way Ver2
 
 서비스 설정에서 **연암 → M005 (DHF8000) → 현장 작업자 → 3way Ver2**를 선택합니다. [3way 소스](services/threeway_v2/src/graphrag3way)는 Windows 저장소에서 수정하고, 백엔드가 [로컬 작업 프로세스](services/threeway_v2/worker.py)를 실행합니다. 로컬 프로세스가 12권 색인으로 원본 V·M·I 검색, 필요한 추가 근거 탐색, 초안 두 개와 최종 합성 흐름을 수행합니다.
 
@@ -380,6 +380,41 @@ GPU 연산에는 기존 SSH 연결을 사용합니다. 서버의 8000은 Qwen3-V
 ssh -N -o ExitOnForwardFailure=yes -i "$env:USERPROFILE/.ssh/codex_g3w_svc" -p 10521 -L 127.0.0.1:8100:127.0.0.1:8000 -L 127.0.0.1:8101:127.0.0.1:8001 -L 127.0.0.1:8112:127.0.0.1:8112 work@max.gntp.or.kr
 ```
 
-기본 데이터 경로는 `pipeline/data/3way/releases/yunam-m005-bge-m3-5b4f52f20f04-input`입니다. 다른 로컬 번들은 `THREEWAY_V2_DATA_ROOT`로 지정합니다. 원본과 같은 검색어·페이지 캐시를 쓰려면 번들의 `cache/rewrite.json`과 `cache/dhf8000_all/q.npz`를 준비합니다. 백엔드 Python 또는 `THREEWAY_V2_PYTHON`에 엔진 의존성이 필요합니다.
+번들은 `pipeline/data/{factory}/threeway_v2/{Mcode}`에 배치합니다. 연암 M003의 예시는 아래와 같습니다.
+
+```text
+pipeline/data/yunam/threeway_v2/M003/
+  documents.json
+  index/m003_all/manifest.json
+  cache/m003_all/all_pages.pt
+  cache/m003_all/all_pages.meta.parquet
+  data/m003_all/page_offsets.json
+```
+
+번들에는 통합 코퍼스 하나를 두고 `index`, `cache`, `data`에서 같은 코퍼스 이름을 사용합니다. `documents.json`의 각 항목은 원본 PDF 파일명(`filename`), 번들 문서 ID(`bundle_doc`), 페이지 시작 오프셋(`offset`), 페이지 수(`pages`)를 담습니다. PDF 파일명 집합은 `backend/app/factories/machine_info_{factory}.json`의 해당 장비 `manual`·`controller` 항목과 일치해야 합니다. 여러 장비가 사용하는 원본 PDF는 `inputs/originPDF`에 한 벌을 두고 각 장비의 등록 문서와 번들 목록에서 같은 파일명을 참조합니다.
+
+연암 M005는 기존 `dhf8000_all` 번들과 저장소의 문서 목록을 사용할 수 있습니다. 이 장비의 번들 경로는 `THREEWAY_V2_DATA_ROOT`로 지정할 수 있습니다. 검색어 캐시는 `cache/rewrite.json`, 페이지 검색어 캐시는 `cache/{corpus}/q.npz`에 둡니다. 백엔드 Python 또는 `THREEWAY_V2_PYTHON`에 엔진 의존성이 필요합니다.
+
+첫 질문 전에 저장소 루트에서 로컬 번들의 임베딩을 한 번 변환합니다. 다른 번들을 쓰는 경우 아래 경로를 해당 번들에 맞춥니다.
+
+```powershell
+$bundle = 'pipeline/data/yunam/threeway_v2/M003'
+python services/threeway_v2/src/graphrag3way/embedding_files.py "$bundle/index/m003_all"
+```
+
+개체·문단·관계 임베딩의 `float32` 배열이 각 Parquet 파일 옆에 생성됩니다. 3way 워커는 유효한 배열을 읽기 전용 메모리 매핑으로 열고, 배열을 사용할 수 없으면 기존 Parquet 로더를 사용합니다. 원본 번들을 갱신하면 이 명령을 다시 실행합니다. 워커가 이미 인덱스를 열었다면 백엔드를 재시작한 뒤 새 배열을 사용합니다.
+
+백엔드 프로세스는 장비 번들마다 워커 하나를 두고, 같은 번들의 질문은 도착 순서대로 처리합니다. 새 번들은 한 번에 하나씩 인덱스와 통합 그래프를 준비합니다. 보관 한도에 도달하거나 새 워커를 준비할 메모리가 부족하면 현재 쉬고 있는 워커 중 마지막 사용 시각이 가장 오래된 것부터 종료합니다. 자리나 메모리를 기다리는 질문은 대기열에 들어갑니다. 대기 중에는 기존 답변 중단 기능으로 취소할 수 있습니다.
+
+| 환경 변수 | 기본값 | 용도 |
+| --- | ---: | --- |
+| `THREEWAY_V2_MAX_WORKERS` | 2 | 백엔드 프로세스가 보관하는 워커 수 |
+| `THREEWAY_V2_MAX_ACTIVE` | 1 | 동시에 준비하거나 답변을 처리하는 워커 수 |
+| `THREEWAY_V2_QUEUE_SIZE` | 4 | 대기할 수 있는 요청 수 |
+| `THREEWAY_V2_QUEUE_TIMEOUT` | 120 | 워커 또는 메모리를 기다리는 최대 시간(초) |
+| `THREEWAY_V2_WORKER_GIB` | 7 | 새 워커를 시작할 때 필요한 예상 메모리(GiB) |
+| `THREEWAY_V2_HEADROOM_GIB` | 1 | 서버에 남겨둘 가용 메모리(GiB) |
+
+기본값에서는 새 워커를 시작하기 전에 가용 RAM **8 GiB**가 필요합니다. 대기열이 꽉 차면 429, 대기 한도가 지나면 504를 반환합니다. 설정값은 백엔드 시작 때 적용합니다. 여러 워커의 동시 답변을 켜려면 서버 RAM과 추론 부하를 확인한 뒤 `THREEWAY_V2_MAX_ACTIVE`를 조정합니다.
 
 채팅에서 최종 합성 토큰이 실시간으로 표시되며, 원본의 부품 번호 검증이 재생성을 요청하면 생성 중인 본문이 교체됩니다. 완료한 답변은 대화 이력에 저장됩니다. 참고 근거에서 PDF를 열 수 있으며, 명시적인 문서 열기 요청도 지원합니다.

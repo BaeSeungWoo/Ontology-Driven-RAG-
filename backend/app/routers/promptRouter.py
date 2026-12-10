@@ -17,7 +17,7 @@ promptRouter = APIRouter(prefix="/api/prompts", tags=["prompts"])
 
 
 
-def _machine_list_item(code, info):
+def _machine_list_item(code, info, factory_id):
     documents = set(machine_documents(info, "manual")) | set(machine_documents(info, "controller"))
     return {
         "machine_code": code,
@@ -30,6 +30,7 @@ def _machine_list_item(code, info):
         "document_count": len(documents),
         "has_ladder": bool(machine_documents(info, "ladder")),
         "has_electrical": bool(machine_documents(info, "electrical")),
+        "has_threeway": supports_threeway(factory_id, code, info),
         "can_select": True,
     }
 
@@ -42,7 +43,7 @@ def get_factories():
 @promptRouter.get("/machines")
 def get_machines(client_request: Request, llm_model: str = "vllm_config"):
     machines = load_machine_info(client_request)
-    return [_machine_list_item(code, info) for code, info in machines.items()]
+    return [_machine_list_item(code, info, request_factory(client_request)) for code, info in machines.items()]
 
 
 @promptRouter.get("/machines/{machine_code}/readiness")
@@ -51,7 +52,7 @@ def get_machine_readiness(machine_code: str, client_request: Request, llm_model:
     if machine_code not in machines:
         raise HTTPException(404, detail={"message": "등록되지 않은 장비코드입니다.", "machine_code": machine_code})
     info = machines[machine_code]
-    result = _machine_list_item(machine_code, info)
+    result = _machine_list_item(machine_code, info, request_factory(client_request))
     if not machine_documents(info):
         state = {"readiness": "no_documents", "searchable_document_count": 0,
                  "document_count": 0, "has_ladder": False, "has_electrical": False}
@@ -60,7 +61,7 @@ def get_machine_readiness(machine_code: str, client_request: Request, llm_model:
         state = machine_readiness(config, {machine_code: info})[machine_code]
     result.update(state)
     result["can_select"] = (state["readiness"] in ("ready", "partial") or state["has_electrical"]
-                            or supports_threeway(request_factory(client_request), machine_code))
+                            or result["has_threeway"])
     if result["can_select"]:
         return result
     message = ("선택한 장비에 매뉴얼이 등록되지 않았습니다." if state["readiness"] == "no_documents"

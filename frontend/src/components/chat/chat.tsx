@@ -19,7 +19,6 @@ import {
   LLM_MODE_OPTIONS,
   isThreewayMode,
   restoreLlmMode,
-  supportsThreeway,
   type LlmModel,
   type LlmMode,
 } from "@/constants/llmOptions";
@@ -104,8 +103,8 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
   const machineUnavailable = machineStatus !== "ready" || selectionStatus !== "ready" || !selectedMachine?.can_select;
   const featureUnavailable = !machineUnavailable && (
     isThreewayMode(selectedLlmMode)
-      ? selectedPersonaType === "operator" && supportsThreeway(factoryId, selectedMachineCode)
-        ? "" : `${selectedLlmMode}는 연암 M005의 현장 작업자 모드에서 사용할 수 있습니다.`
+      ? selectedPersonaType === "operator" && selectedMachine?.has_threeway
+        ? "" : "3way Ver2는 색인이 준비된 장비의 현장 작업자 모드에서 사용할 수 있습니다."
       : selectedPersonaType === "engineer" && selectedLlmMode === "electrical"
       ? !selectedMachine?.has_electrical ? "선택한 설비의 전기도면 인덱스가 준비되지 않았습니다." : ""
       : !["ready", "partial"].includes(selectedMachine?.readiness ?? "")
@@ -330,7 +329,6 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
           <FactorySelect disabled={isSessionLoading || isSettingsOpen} onChange={factory => {
             resetToNewSession();
             setRecommendationsEnabled(true);
-            if (isThreewayMode(selectedLlmMode) && factory !== "yunam") setSelectedLlmMode("rag");
             setFactoryId(factory);
           }} />
           <PromptSetting
@@ -344,7 +342,7 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
             onSelectMachineCode={code => {
               if (isSessionLoading || !machines.some(machine => machine.machine_code === code && machine.can_select)) return;
               if (code !== selectedMachineCode) resetToNewSession();
-              if (isThreewayMode(selectedLlmMode) && !supportsThreeway(factoryId, code)) setSelectedLlmMode("rag");
+              if (isThreewayMode(selectedLlmMode) && !machines.find(machine => machine.machine_code === code)?.has_threeway) setSelectedLlmMode("rag");
               selectMachine(code);
             }}
             onOpen={handleSettingsOpen}

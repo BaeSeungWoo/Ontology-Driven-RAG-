@@ -233,7 +233,7 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
             yield {"type": "token", "data": content}
             return
         if request.mode == THREEWAY_V2_MODE and not request.background:
-            result = await answer_threeway_v2(request.question)
+            result = await answer_threeway_v2(request.question, factory_id=config.id, machine_code=effective_machine_code)
             yield {"type": "metadata", "data": result["metadata"]}
             yield {"type": "token", "data": result["answer"]}
             return

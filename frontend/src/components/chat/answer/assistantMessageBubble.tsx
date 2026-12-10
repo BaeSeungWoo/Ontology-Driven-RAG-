@@ -6,6 +6,7 @@ import remarkAnswerFormatting from "./remarkAnswerFormatting";
 import remarkAnswerCallouts from "./remarkAnswerCallouts";
 import AnswerCallout from "./answerCallout";
 import ElectricalProgress from "./electricalProgress";
+import ThreewayProgress from "./threewayProgress";
 
 import styles from "./answer.module.css";
 import { toCitationDisplayText } from "./citationText";
@@ -52,7 +53,9 @@ export default function AssistantMessageBubble({
   const isPlaceholderLoading =
     normalizedText.length === 0 || normalizedText === "(응답 생성 중...)";
   const isThinking = isGenerating;
+  const isThreeway = message.llmMode === "3wayVer2";
   const isInterrupted = !isThinking && (isPlaceholderLoading || message.metadata?.request_failed === true);
+  const generationId = message.metadata?.generation_id;
   const retryAttempt = message.metadata?.retry_attempt;
   const elapsedMs = message.metadata?.elapsed_ms;
   const elapsedLabel = typeof elapsedMs === "number" && Number.isFinite(elapsedMs) && elapsedMs >= 0
@@ -160,7 +163,15 @@ export default function AssistantMessageBubble({
           {isActive ? "선택됨" : "근거 보기"}
         </span>
       </div>
-      <div
+      {isThreeway && (
+        <ThreewayProgress
+          key={isThinking ? (typeof generationId === "string" ? generationId : "running") : "finished"}
+          metadata={isThinking && message.metadata?.request_failed ? undefined : message.metadata}
+          isGenerating={isThinking}
+          failed={isInterrupted}
+        />
+      )}
+      {(!isThreeway || !isThinking || !isPlaceholderLoading) && <div
         className={`${styles.messageBody} ${styles.messageBodyInteractive} ${
           isActive ? styles.messageBodyActive : ""
         }`}
@@ -182,7 +193,7 @@ export default function AssistantMessageBubble({
         {isPlaceholderLoading && !isThinking ? (
           <p role="alert">답변 생성이 중단되었습니다. 다시 시도해 주세요.</p>
         ) : isPlaceholderLoading && message.llmMode === "electrical" ? null : isPlaceholderLoading ? (
-          <div className={styles.assistantLoading} aria-live="polite">
+          <div className={styles.assistantLoading} aria-live="polite" aria-atomic="true">
             <p className={styles.loadingText}>답변 생성중입니다.</p>
             <span className={styles.loadingDots} aria-hidden="true">
               ...
@@ -257,7 +268,7 @@ export default function AssistantMessageBubble({
             }}
           />
         )}
-      </div>
+      </div>}
       {isInterrupted && onRetry && (
         <button type="button" className={styles.retryButton} onClick={onRetry}>다시 시도</button>
       )}

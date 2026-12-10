@@ -25,10 +25,6 @@ export function isOperatorRagMode(factory: FactoryId, mode: LlmMode) {
   return mode === "rag" || (mode === "repairHistory" && ["yunam_origin", "yunam", "yulkok", "poongsan"].includes(factory));
 }
 
-export function supportsThreeway(factory: FactoryId, machineCode?: string) {
-  return factory === "yunam" && machineCode === "M005";
-}
-
 export function isThreewayMode(mode: string) {
   return mode === "3wayVer2";
 }
