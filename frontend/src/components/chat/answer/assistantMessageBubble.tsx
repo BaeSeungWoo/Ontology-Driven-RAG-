@@ -189,7 +189,7 @@ export default function AssistantMessageBubble({
             </span>
           </div>
         ) : (
-          <div className={styles.markdownContent}>
+          <div className={`${styles.markdownContent}${Array.isArray(message.metadata?.document_choices) ? ` ${styles.documentChoices}` : ""}`}>
             <ReactMarkdown
               remarkPlugins={[[remarkGfm, { singleTilde: false }], remarkAnswerFormatting, remarkAnswerCallouts]}
               rehypePlugins={ladderAddresses && openAnswerSignal && Number.isFinite(Number(message.id)) ? [signalButtons(ladderAddresses)] : []}
