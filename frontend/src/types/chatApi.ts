@@ -19,6 +19,7 @@ export type ChatChunk = {
 
 export type ChatMetadata = Record<string, unknown> & {
   document_open_request?: boolean;
+  document_choices?: DocumentChoice[];
   ui_action?: { type: "open_document"; document: ResolvedDocument };
   progress_history?: { message: string; detail?: string; at: number }[];
   progress_started_at?: number;
@@ -37,6 +38,13 @@ export type ResolvedDocument = {
   document_name: string;
   asset_url: string;
   page: number | null;
+};
+
+export type DocumentChoice = {
+  name: string;
+  page: number;
+  excerpt: string;
+  document?: ResolvedDocument;
 };
 
 export type CreateSessionPayload = {
