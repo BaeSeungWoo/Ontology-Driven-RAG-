@@ -389,14 +389,22 @@ async def document_reply(service, request, machine, asset_root, read_history):
         options = await asyncio.to_thread(resolved_choices, options, asset_root, service.config.id, catalog)
         if not options:
             return {}, "선택할 수 있는 원본 PDF 또는 페이지를 확인하지 못했습니다."
+        controller = groups.get("controller", []) if isinstance(groups, dict) else []
+        descriptions = {doc.get("filename"): doc["description"].strip() for doc in controller or []
+                        if isinstance(doc, dict) and isinstance(doc.get("description"), str)}
         items = []
         has_excerpts = any(c["excerpt"] for c in options)
         previous_name = None
         for i, c in enumerate(options, 1):
             prefix = f"{i}. "
             heading = f"{c['page']}페이지"
+            if catalog[c["name"]] == "controller" and (description := descriptions.get(c["name"])):
+                c["description"] = description
             if c["name"] != previous_name:
-                heading = f"{c['name'].translate(MARKDOWN_ESCAPE)} · {heading}"
+                label = c["name"]
+                if c.get("description"):
+                    label += f" - {c['description']}"
+                heading = f"{label.translate(MARKDOWN_ESCAPE)} · {heading}"
             previous_name = c["name"]
             item = f"{prefix}**{heading}**" if has_excerpts else f"{prefix}{heading}"
             excerpt = c["excerpt"]

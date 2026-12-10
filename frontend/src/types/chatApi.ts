@@ -44,6 +44,7 @@ export type DocumentChoice = {
   name: string;
   page: number;
   excerpt: string;
+  description?: string;
   document?: ResolvedDocument;
 };
 

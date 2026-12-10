@@ -58,7 +58,7 @@ export default function AssistantMessageBubble({
   const choices = message.metadata?.document_choices;
   const opened = message.metadata?.opened_document || message.metadata?.ui_action?.type === "open_document";
   const pdfChoices = !isThinking && !isInterrupted && !opened && Array.isArray(choices)
-    ? choices.flatMap(({ document, excerpt, page }) => document ? [{ document, excerpt, page }] : []) : [];
+    ? choices.flatMap(({ document, excerpt, page, description }) => document ? [{ document, excerpt, page, description }] : []) : [];
   const pdfGroups = new Map<string, typeof pdfChoices>();
   for (const choice of pdfChoices) {
     const key = choice.document.asset_url.split("#")[0];
@@ -208,11 +208,12 @@ export default function AssistantMessageBubble({
             <ul className={styles.pdfGroups} aria-label="열 수 있는 PDF">
               {Array.from(pdfGroups, ([documentKey, pages]) => {
                 const name = pages[0].document.document_name;
+                const description = pages[0].description;
                 return (
                   <li key={documentKey} className={styles.pdfGroup}>
                     <details>
                       <summary className={styles.pdfGroupToggle}>
-                        <span>{name}</span>
+                        <span>{name}{description && <span className={styles.pdfGroupDescription}> - {description}</span>}</span>
                         <ChevronDown size={16} aria-hidden="true" />
                       </summary>
                       <ul className={styles.pdfPages} aria-label={`${name} 페이지`}>

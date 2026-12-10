@@ -451,6 +451,7 @@
 }
 .pdfGroupToggle::-webkit-details-marker { display: none; }
 .pdfGroupToggle > span { min-width: 0; overflow-wrap: anywhere; }
+.pdfGroupDescription { color: var(--chat-muted-text); font-weight: 400; }
 .pdfGroupToggle > svg { flex-shrink: 0; transform: rotate(180deg); }
 .pdfGroup details[open] .pdfGroupToggle { background: var(--chat-pane-bg); }
 .pdfGroup details[open] .pdfGroupToggle > svg { transform: none; }
