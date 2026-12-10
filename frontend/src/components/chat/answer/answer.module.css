@@ -450,6 +450,8 @@
   cursor: pointer;
 }
 .pdfGroupToggle::-webkit-details-marker { display: none; }
+.pdfDirectOpen { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 700; text-align: left; }
+.pdfDirectOpen .pdfPageNumber { flex: none; white-space: nowrap; color: var(--chat-accent, #1b5e9e); }
 .pdfGroupToggle > span { min-width: 0; overflow-wrap: anywhere; }
 .pdfGroupDescription { color: var(--chat-muted-text); font-weight: 400; }
 .pdfGroupToggle > svg { flex-shrink: 0; transform: rotate(180deg); }
@@ -487,6 +489,7 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+.pdfChoices .pdfDirectPreview { margin: 0 12px 8px; }
 
 .markdownContent ul {
   list-style-type: disc;

@@ -67,6 +67,8 @@ export default function AssistantMessageBubble({
     else pdfGroups.set(key, [choice]);
   }
   const showPdfChoices = pdfGroups.size > 0;
+  const hasPageGroups = Array.from(pdfGroups.values()).some(pages => pages.length > 1);
+  const hasDirectChoices = Array.from(pdfGroups.values()).some(pages => pages.length === 1);
   const retryAttempt = message.metadata?.retry_attempt;
   const elapsedMs = message.metadata?.elapsed_ms;
   const elapsedLabel = typeof elapsedMs === "number" && Number.isFinite(elapsedMs) && elapsedMs >= 0
@@ -204,28 +206,48 @@ export default function AssistantMessageBubble({
           </div>
         ) : showPdfChoices ? (
           <div className={styles.pdfChoices}>
-            <p>문서를 펼쳐 열려는 페이지를 눌러 주세요.</p>
+            <p>{!hasPageGroups ? "열려는 문서를 눌러 주세요."
+              : hasDirectChoices ? "열려는 문서나 페이지를 눌러 주세요."
+              : "문서를 펼쳐 열려는 페이지를 눌러 주세요."}</p>
             <ul className={styles.pdfGroups} aria-label="열 수 있는 PDF">
               {Array.from(pdfGroups, ([documentKey, pages]) => {
                 const name = pages[0].document.document_name;
                 const description = pages[0].description;
+                const title = <span>{name}{description && <span className={styles.pdfGroupDescription}> - {description}</span>}</span>;
+                const openPage = ({ document, page }: typeof pages[number]) => void openPdf({
+                  documentKey, sourceDocName: name, pageRange: String(page), pageLabel: `p.${page}`,
+                  chunkText: "", referenceLabel: name,
+                }, document);
+                if (pages.length === 1) {
+                  const item = pages[0];
+                  return (
+                    <li key={documentKey} className={styles.pdfGroup}>
+                      <button type="button" className={`${styles.pdfGroupToggle} ${styles.pdfDirectOpen}`}
+                        onClick={() => openPage(item)}>
+                        {title}
+                        <span className={styles.pdfPageNumber}>{item.page}p</span>
+                      </button>
+                      {item.excerpt && <p className={`${styles.pdfPagePreview} ${styles.pdfDirectPreview}`}>
+                        {item.excerpt.replace(/\s*\.{4,}.*$/, "").trim()}
+                      </p>}
+                    </li>
+                  );
+                }
                 return (
                   <li key={documentKey} className={styles.pdfGroup}>
                     <details>
                       <summary className={styles.pdfGroupToggle}>
-                        <span>{name}{description && <span className={styles.pdfGroupDescription}> - {description}</span>}</span>
+                        {title}
                         <ChevronDown size={16} aria-hidden="true" />
                       </summary>
                       <ul className={styles.pdfPages} aria-label={`${name} 페이지`}>
-                        {pages.map(({ document, excerpt, page }) => {
+                        {pages.map((item) => {
+                          const { document, excerpt, page } = item;
                           const preview = excerpt?.replace(/\s*\.{4,}.*$/, "").trim();
                           return (
                             <li key={document.asset_url}>
                               <button type="button" className={styles.pdfChoice} aria-label={`${name} ${page}페이지 열기`}
-                                onClick={() => void openPdf({
-                                  documentKey, sourceDocName: name, pageRange: String(page), pageLabel: `p.${page}`,
-                                  chunkText: "", referenceLabel: name,
-                                }, document)}>
+                                onClick={() => openPage(item)}>
                                 <span className={styles.pdfPageNumber}>{page}p</span>
                                 {preview && <span className={styles.pdfPagePreview}>{preview}</span>}
                               </button>
