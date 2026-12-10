@@ -315,13 +315,14 @@
 }
 
 .machineInfoList {
+  --machine-info-columns: 142px minmax(0, 1fr);
   display: grid;
   gap: 2px;
 }
 
 .machineInfoRow {
   display: grid;
-  grid-template-columns: 142px minmax(0, 1fr);
+  grid-template-columns: var(--machine-info-columns);
   gap: 10px;
   align-items: start;
 }
@@ -341,9 +342,43 @@
   overflow-wrap: anywhere;
 }
 
+.machineReferencesRow {
+  row-gap: 4px;
+}
+
+.machineReferencesRow > dt,
+.machineReferencesRow > dd {
+  grid-column: 1 / -1;
+}
+
+.machineDocumentGroups {
+  display: grid;
+  gap: 8px;
+}
+
+.machineDocumentGroups > div {
+  display: grid;
+  grid-template-columns: var(--machine-info-columns);
+  gap: 10px;
+  align-items: start;
+}
+
+.machineDocumentGroups > div:not(:last-child) .machineDocumentList {
+  border-bottom: 1px solid var(--chat-pane-border);
+  padding-bottom: 6px;
+}
+
+.machineDocumentHeading {
+  margin: 0;
+  padding-inline-start: 24px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--chat-title-color);
+}
+
 .machineDocumentList {
   display: grid;
-  gap: 1px;
+  gap: 2px;
   padding-left: 0;
   list-style: none;
 }
@@ -355,6 +390,17 @@
   color: var(--chat-muted-text);
 }
 
+@media (max-width: 540px) {
+  .machineDocumentGroups > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+
+  .machineDocumentHeading,
+  .machineDocumentList {
+    padding-inline-start: 12px;
+  }
+}
 
 
 /* 위치: 반응형(태블릿 이하) 모달 보정 */

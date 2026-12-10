@@ -285,8 +285,11 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
   }, [questioner, selectedLlmModel, selectedLlmMode, selectedPersonaType, selectedSessionId, isSettingsOpen]);
 
   const isWelcome = messages.length === 0 && selectedSessionId === null && !isSessionLoading && !isLoading;
-  const lastUserMessage = messages.findLast(message => message.role === "user");
-  const lastAnswerMessage = messages.findLast(message => message.role === "assistant");
+  const lastAnswerIndex = messages.findLastIndex(({ role, metadata }) => role === "assistant" &&
+    !metadata?.document_open_request && !metadata?.document_choices && !metadata?.opened_document);
+  const lastAnswerMessage = messages[lastAnswerIndex];
+  const precedingMessage = messages[lastAnswerIndex - 1];
+  const lastUserMessage = precedingMessage?.role === "user" ? precedingMessage : undefined;
   const recommendationSource = isWelcome ? ({ operator: "manual", maintenance: "ladder", engineer: "electrical", manager: "cms_manager" } as const)[selectedPersonaType]
     : selectedLlmMode === "ladder" && selectedPersonaType === "maintenance"
     ? "ladder" : selectedLlmMode === "rag" && selectedPersonaType === "operator" ? "manual"

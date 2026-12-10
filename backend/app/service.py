@@ -8,6 +8,7 @@ from typing import Any
 from datetime import date, datetime
 
 from app.factories.config import Config
+from app.core.document_groups import requested_document_group
 from app.core.llm_handler import LLMProvider
 from app.core.retriever import (
     BaseRetriever,
@@ -138,6 +139,7 @@ class RAGService:
         tables = []
         chunks = []
         m_info = {}
+        document_group = requested_document_group(question) if mode == "rag" else None
         retriever = self._get_retriever(mode) if mode != "cms" else None
         if mode == "cms":
             context, imgs, tables, chunks = await build_cms_context(effective_machine_code)
@@ -154,9 +156,12 @@ class RAGService:
                     machine_code=effective_machine_code,
                     intent_type=intent["type"],
                 )
+            elif document_group:
+                context, imgs, tables, chunks = retriever.get_context(
+                    query=search_query, machine_code=effective_machine_code, document_group=document_group)
             else:
                 context, imgs, tables, chunks = retriever.get_context(query=search_query, machine_code=effective_machine_code)
-            if self.config.id == "waff" and mode == "rag":
+            if self.config.id == "waff" and mode == "rag" and not document_group:
                 supplement = self._get_retriever("repairHistory")
                 context, imgs, tables, chunks = await supplement.supplement(
                     search_query, effective_machine_code, intent["type"], context, imgs, tables, chunks)
@@ -182,7 +187,7 @@ class RAGService:
             intent_type=intent["type"],
         )
 
-        if self.config.id == "waff" and mode == "rag":
+        if self.config.id == "waff" and mode == "rag" and not document_group:
             from app.core.maintenance_retriever import WAFF_KNOWHOW_POLICY
             messages[0]["content"] += (
                 "\n매뉴얼과 와프 현장 대응 노하우를 구분한다. 관련 노하우만 별도 항목으로 인용하고 "
