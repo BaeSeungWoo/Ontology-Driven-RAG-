@@ -29,6 +29,7 @@ const branchNames: Record<ThreewayBranch, string> = {
   D: "부품·항목 번호 추가 검색",
 };
 const referenceGroups = ["I", "V", "M", "D", "unknown"] as const;
+const controllerDocumentLanguageSuffix = /\s*\([A-Z]+-?\d[\w/-]*,\s*(?:국문|영문|일문)\)\s*$/i;
 
 function evidenceBranch(chunk?: ChatChunk) {
   const branch = chunk?.threeway_branch;
@@ -370,6 +371,10 @@ export default function Citation({
     const isThreewayCitation = showThreewayEvidence && label !== undefined;
     const sourceDocName = documentName(chunk);
     const description = isThreewayCitation ? activeMetadata?.controller_descriptions?.[sourceDocName] : undefined;
+    const displayDescription = typeof description === "string" ? description.replace(controllerDocumentLanguageSuffix, "") : "";
+    const documentTitle = <strong className={`${styles.referenceCardDocument} ${isThreewayCitation ? styles.citedDocumentName : ""}`}>
+      {sourceDocName}
+    </strong>;
     const isCms = chunk?.metadata?.source_kind === "cms";
     const knowledgeRow = chunk?.metadata?.source_kind === "waff_knowledge" ? chunk.metadata.source_row : null;
     const score = chunk?.similarity ?? chunk?.rrf_score ?? chunk?.bm25_score;
@@ -399,9 +404,10 @@ export default function Citation({
             </span>}
             {isExpanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
           </span>
-          <strong className={`${styles.referenceCardDocument} ${isThreewayCitation ? styles.citedDocumentName : ""}`}>
-            {sourceDocName}{typeof description === "string" && description && ` - ${description}`}
-          </strong>
+          {displayDescription ? <span className={styles.citedDocumentCaption}>
+            {documentTitle}
+            <small className={styles.controllerDescription}>{displayDescription}</small>
+          </span> : documentTitle}
         </button>
         {isExpanded && referenceDetail}
       </article>

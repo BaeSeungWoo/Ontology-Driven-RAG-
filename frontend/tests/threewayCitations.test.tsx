@@ -52,17 +52,22 @@ function rankedChunk(index: number, branch: ThreewayBranch, documentName: string
 }
 
 it("shows collapsed cards in first-mention order with visible document names and controller descriptions", () => {
-  const maintenance = "B-64485KO_01";
-  const parameters = "B-64490KO_05";
+  const hardware = "B-64483EN_02_FS30i31i32i-B Connection(Hardware)";
+  const operation = "B-64484KO_05";
+  const hardwareDescription = "FANUC Series 30i/31i/32i-MODEL B 결합설명서(HARDWARE)";
+  const operationDescription = "FANUC Series 30i/31i/32i-MODEL B 취급설명서(선반/머시닝센터 공통)";
   const manual = "DHF 8000 사용 설명서.pdf";
   const message = { ...answer,
-    content: "점검 [chunk:7] [chunk:99], 운전 [chunk:12], 파라미터 [chunk:4] [chunk:2] [chunk:7].",
+    content: "점검 [chunk:7] [chunk:99], 운전 [chunk:12], 조작 [chunk:4] [chunk:2] [chunk:7].",
     metadata: {
       chunks: [
-        rankedChunk(2, "I", parameters, 1), { ...rankedChunk(12, "V", manual, 2), similarity: 0.9 },
-        rankedChunk(4, "D", parameters, 11), rankedChunk(7, "M", maintenance, 7),
+        rankedChunk(2, "I", operation, 1), { ...rankedChunk(12, "V", manual, 2), similarity: 0.9 },
+        rankedChunk(4, "D", operation, 11), rankedChunk(7, "M", hardware, 7),
       ],
-      controller_descriptions: { [maintenance]: "FANUC 보수설명서", [parameters]: "FANUC 파라미터설명서" },
+      controller_descriptions: {
+        [hardware]: `${hardwareDescription} (B-64483EN/02, 영문)`,
+        [operation]: `${operationDescription} (B-64484KO/05, 국문)`,
+      },
     },
   };
   render(<AnswerWithEvidence message={message} />);
@@ -75,22 +80,40 @@ it("shows collapsed cards in first-mention order with visible document names and
   expect(cards.map(card => within(card).getByText(/^p\./).textContent)).toEqual(["p.17", "p.22", "p.14", "p.12"]);
   expect(screen.getAllByRole("link", { name: /참조/ }).map(link => link.getAttribute("href")))
     .toEqual(["#chunk-7", "#chunk-12", "#chunk-4", "#chunk-2"]);
-  for (const [index, name] of [maintenance, manual, parameters, parameters].entries()) {
+  for (const [index, name] of [hardware, manual, operation, operation].entries()) {
     expect(cards[index].getAttribute("aria-expanded")).toBe("false");
     expect(cards[index].closest("details")).toBeNull();
     const branchLabel = within(cards[index]).getByText((_, node) =>
       node?.tagName === "STRONG" && node.textContent === branchLabels[index]);
     expect(branchLabel.closest(".sr-only")).toBeNull();
-    const title = within(cards[index]).getByText((_, node) =>
-      node?.tagName === "STRONG" && !!node.textContent?.includes(name));
+    const title = within(cards[index]).getByText(name, { selector: "strong" });
+    expect(title.textContent).toBe(name);
     expect(title.closest(".sr-only")).toBeNull();
   }
-  expect(cards[0].textContent).toContain(`${maintenance} - FANUC 보수설명서`);
+  expect(within(cards[0]).getByText(hardwareDescription)).toBeDefined();
+  expect(cards[0].textContent).not.toContain("(B-64483EN/02, 영문)");
   expect(cards[1].textContent).not.toContain(" - ");
-  for (const card of cards.slice(2)) expect(card.textContent).toContain(`${parameters} - FANUC 파라미터설명서`);
+  for (const card of cards.slice(2)) {
+    expect(within(card).getByText(operationDescription)).toBeDefined();
+    expect(card.textContent).not.toContain("(B-64484KO/05, 국문)");
+  }
   fireEvent.click(cards[0]);
   fireEvent.click(screen.getByRole("button", { name: "참고문서 열기" }));
-  expect(openPdf).toHaveBeenCalledWith(expect.objectContaining({ sourceDocName: maintenance, pageRange: "17" }));
+  expect(openPdf).toHaveBeenCalledWith(expect.objectContaining({ sourceDocName: hardware, pageRange: "17" }));
+});
+
+it.each([
+  ["B-62073E-1_04", "결합설명서(BMI) (B-62073E-1/04, 영문)", "결합설명서(BMI)"],
+  ["B-54810J@02", "취급설명서 (B-54810J/02, 일문)", "취급설명서"],
+  ["사용설명서", "조작 가이드 (208p, 국문)", "조작 가이드 (208p, 국문)"],
+  ["점검 가이드", "정비 절차 (개정판, 영문)", "정비 절차 (개정판, 영문)"],
+])("formats the separate controller caption for %s", (name, rawDescription, caption) => {
+  render(<AnswerWithEvidence message={{ ...answer, content: "근거 [chunk:1]", metadata: {
+    chunks: [rankedChunk(1, "I", name, 1)], controller_descriptions: { [name]: rawDescription },
+  } }} />);
+  const card = screen.getByText(name, { selector: "strong" }).closest("button")!;
+  expect(within(card).getByText(caption)).toBeDefined();
+  if (caption !== rawDescription) expect(card.textContent).not.toContain(rawDescription);
 });
 
 it("reopens a collapsed card and scrolls back to the same citation after switching tabs", async () => {
@@ -152,13 +175,15 @@ it("matches the three numbered citations to cards and groups the other seventeen
 
 it("restores controller descriptions and the same citation number and PDF target from a saved answer", () => {
   const saved = JSON.stringify({ ...answer, metadata: { ...answer.metadata, controller_descriptions: {
-    "Manual-2.pdf": "컨트롤러 파라미터 설명서",
+    "Manual-2.pdf": "컨트롤러 파라미터 설명서(머시닝센터)",
   } } });
   const view = render(<AnswerWithEvidence />);
   view.unmount();
   render(<AnswerWithEvidence message={JSON.parse(saved)} />);
-  expect(screen.getByRole("button", { name: /Manual-2.pdf - 컨트롤러 파라미터 설명서/ })
-    .getAttribute("aria-expanded")).toBe("false");
+  const card = screen.getByRole("button", { name: /Manual-2\.pdf/ });
+  expect(card.getAttribute("aria-expanded")).toBe("false");
+  expect(within(card).getByText("Manual-2.pdf", { selector: "strong" })).toBeDefined();
+  expect(within(card).getByText("컨트롤러 파라미터 설명서(머시닝센터)")).toBeDefined();
   fireEvent.click(screen.getByRole("link", { name: "참조 2" }));
   fireEvent.click(screen.getByRole("button", { name: "참고문서 열기" }));
   expect(openPdf).toHaveBeenCalledWith(expect.objectContaining({
