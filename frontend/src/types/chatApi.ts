@@ -3,10 +3,12 @@ import type { PersonaType } from "@/constants/personaOptions";
 import type { LadderDiagram } from "@/types/ladder";
 
 export type ChatRole = "user" | "assistant";
+export type ThreewayBranch = "I" | "V" | "M" | "D";
 
 export type ChatChunk = {
   index: number;
   retrieval_rank?: number;
+  threeway_branch?: ThreewayBranch;
   document: string;
   metadata: Record<string, unknown> & { ladder_diagram?: LadderDiagram };
   distance: number | null;
@@ -33,6 +35,7 @@ export type ChatMetadata = Record<string, unknown> & {
   tables?: string[];
   chunks?: ChatChunk[];
   used_chunks?: ChatChunk[];
+  controller_descriptions?: Record<string, string>;
 };
 
 export type ResolvedDocument = {

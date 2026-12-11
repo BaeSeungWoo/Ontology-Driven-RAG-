@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:voice": "vitest run"
+    "test:voice": "vitest run tests/voice",
+    "test:citations": "vitest run tests/threewayCitations.test.tsx"
   },
   "dependencies": {
     "@next/env": "16.2.2",

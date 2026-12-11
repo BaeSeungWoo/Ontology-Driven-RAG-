@@ -246,7 +246,10 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
   const handleCitationSelect = useCallback((messageId: string, chunkIndex: number) => {
     setActiveAssistantMessageId(messageId);
     setSelectedCitation({ messageId, chunkIndex });
-  }, []);
+    if (messages.some(message => String(message.message_id) === messageId && message.llm_mode === "3wayVer2")) {
+      setIsCitationCollapsed(false);
+    }
+  }, [messages]);
 
   const handleCitationToggle = useCallback(() => {
     setIsCitationCollapsed((prev) => !prev);

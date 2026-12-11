@@ -17,7 +17,6 @@ sys.path.insert(0, str(ROOT / "src"))
 from graphrag3way.bundle import read_bundle
 from graphrag3way.gpu import GPUClient, GPUInferenceError
 
-MODE = "fusion_draft:VMI"
 logger = logging.getLogger(__name__)
 
 
@@ -71,23 +70,28 @@ def pdf_evidence(engine, docs, branch, item):
 
     kind = "texts"
     if item["type"] == "passage":
-        position, _, text = item["content"].partition(":")
-        chunk = engine.multimodal.chunks[int(position)]
-        start, end = page_span(chunk["pages"])
+        position, separator, text = item["content"].partition(":")
+        chunks = engine.multimodal.chunks
+        if not separator or not position.isdecimal() or int(position) >= len(chunks):
+            raise ValueError(f"색인 문단 위치 {position!r}를 원본 PDF에 연결할 수 없습니다.")
+        chunk = chunks[int(position)]
+        start, end = page_span(chunk.get("pages"))
         title = chunk.get("title", "")
     elif item["type"] == "table":
-        source = item["source"]
-        pages = (source.get("merge") or {}).get("source_pages") or [source["page_no"]]
+        source = item.get("source") or {}
+        pages = (source.get("merge") or {}).get("source_pages") or [source.get("page_no")]
+        if not isinstance(pages, list) or not all(type(page) is int and page > 0 for page in pages):
+            raise ValueError("표의 원본 PDF 페이지 정보를 확인할 수 없습니다.")
         start, end = min(pages), max(pages)
         title, kind = item["caption"], "tables"
         table = item["table"]
         rows = (" | ".join(str(cell) for cell in row) for row in [table["header"], *table["rows"]])
         text = "\n".join([f"Table: {title}", *rows])
     else:  # M returns the text or table on an image-retrieved page.
-        source = item["source"]
-        start, end = page_span(source["pages"])
-        title = source["related_section"]
-        if source["table_idx"] is not None:
+        source = item.get("source") or {}
+        start, end = page_span(source.get("pages"))
+        title = source.get("related_section", "")
+        if source.get("table_idx") is not None:
             kind = "tables"
         text = item["content"].removeprefix(f"(page {item['id']}) ")
 
@@ -130,25 +134,28 @@ def answer(data_root, question, emit=None):
     docs = documents(data_root)
     engine = generator(data_root)
     set_scope(engine, None)
-    if emit is None:
-        result = engine.answer(question, MODE, top_k=5)
-    else:
-        # src\graphrag3way\generate.py line 478 fusion_draft_vmi
-        result = engine.fusion_draft_vmi(question, top_k=5, emit=emit)
+    items = []
+
+    def prepare_citations(branches):
+        mapped = {}
+        for branch, hits in branches.items():
+            mapped[branch] = []
+            for hit in hits:
+                try:
+                    evidence = pdf_evidence(engine, docs, branch, hit)
+                except ValueError:
+                    logger.warning("Cannot map 3way source %s to a PDF page", hit["id"], exc_info=True)
+                    continue
+                index = len(items) + 1
+                items.append({**evidence, "index": index})
+                mapped[branch].append({**hit, "citation_index": index})
+        return mapped
+
+    result = engine.fusion_draft_vmi(question, top_k=5, emit=emit, prepare_citations=prepare_citations)
     if result.get("branch_failed"):
         raise ValueError(f"3way 검색에 실패했습니다 ({', '.join(result['branch_failed'])}).")
     if not result["answer"].strip():
         raise ValueError("3way에서 빈 답변을 반환했습니다.")
-
-    # result["sources"]의 근거를 실제 PDF 문서와 페이지에 연결해 items에 담음
-    if emit is not None and result["sources"]:
-        emit("progress", {"stage": "citations", "message": "인용할 문서와 페이지를 연결하는 중"})
-    items = []
-    for hit in result["sources"]:
-        try:
-            items.append(pdf_evidence(engine, docs, hit["branch"], hit))
-        except ValueError:
-            logger.warning("Cannot map 3way source %s to a PDF page", hit["id"], exc_info=True)
 
     # 최종 답변, 검색 건수, PDF근거, 출처 순서를 묶어 main()으로 반환
     return {"answer": result["answer"], "mode": result["mode"], "retrieved": result["retrieved"], "items": items,
