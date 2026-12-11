@@ -5,6 +5,7 @@ import json
 import traceback
 from fastapi.responses import StreamingResponse
 from app.core import answer_jobs
+from app.core.threeway_v2 import MODE as THREEWAY_MODE, add_controller_descriptions, controller_description_catalog
 from app.database import database
 from app.factories.config import get_factory_config
 from app.factories.machines import PROMPT_FACTORIES, load_machine_info, request_factory
@@ -301,13 +302,25 @@ async def deleteChatSession(session_id: int, client_request: Request):
 
 
 def authorized_job(session_id, client_request):
-    validate_code(request_factory(client_request), database.getChatSessionInfo(session_id))
-    return answer_jobs.active.get(session_id)
+    machine_code = validate_code(request_factory(client_request), database.getChatSessionInfo(session_id))
+    return answer_jobs.active.get(session_id), machine_code
+
+
+def _threeway_evidence(row, metadata):
+    return (row[2] == "assistant" and row[7] == THREEWAY_MODE and isinstance(metadata, dict)
+            and (metadata.get("chunks") or metadata.get("used_chunks"))
+            and not any(key in metadata for key in ("document_open_request", "document_choices", "opened_document"))
+            and (metadata.get("ui_action") or {}).get("type") != "open_document")
+
+
+def _controller_catalog(client_request, machine_code):
+    machine = load_machine_info(client_request).get(machine_code, {})
+    return controller_description_catalog(machine)
 
 
 @historyRouter.get("/sessions/{session_id}/answers/{message_id}")
 async def watch_answer(session_id: int, message_id: int, client_request: Request):
-    job = authorized_job(session_id, client_request)
+    job, machine_code = authorized_job(session_id, client_request)
     if job and job.message_id == message_id:
         return StreamingResponse(job.stream(), media_type="application/x-ndjson",
                                  headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
@@ -316,6 +329,8 @@ async def watch_answer(session_id: int, message_id: int, client_request: Request
     if not row:
         raise HTTPException(404, "답변을 찾을 수 없습니다.")
     meta = json.loads(row[8] or "{}")
+    if _threeway_evidence(row, meta):
+        add_controller_descriptions(meta, _controller_catalog(client_request, machine_code))
     if document := meta.get("opened_document"):
         meta["ui_action"] = {"type": "open_document", "document": document}
     return {"message_id": message_id, "content": row[3], "metadata": meta,
@@ -324,7 +339,7 @@ async def watch_answer(session_id: int, message_id: int, client_request: Request
 
 @historyRouter.post("/sessions/{session_id}/answers/{message_id}/stop")
 async def stop_answer(session_id: int, message_id: int, generation_id: str, client_request: Request):
-    job = authorized_job(session_id, client_request)
+    job, _ = authorized_job(session_id, client_request)
     if job and job.message_id == message_id and job.metadata["generation_id"] == generation_id:
         job.stop()
     return {"result": "success"}
@@ -334,11 +349,12 @@ async def stop_answer(session_id: int, message_id: int, generation_id: str, clie
 def getMessages(req: GetMessagesRequest, client_request: Request):
 
     session_info = database.getChatSessionInfo(req.session_id)
-    validate_code(request_factory(client_request), session_info)
+    machine_code = validate_code(request_factory(client_request), session_info)
 
     try:
         rows = database.getChatMessagesBySession(req.session_id)
         json_data = []
+        catalog = None
         for row in rows:
             created_at = row[4].isoformat() if hasattr(row[4], "isoformat") else str(row[4])
             metadata_raw = row[8] if len(row) > 8 else None
@@ -353,6 +369,10 @@ def getMessages(req: GetMessagesRequest, client_request: Request):
             running = job and job.message_id == row[0]
             if running:
                 metadata = {**job.metadata, "generation_status": "running"}
+            if _threeway_evidence(row, metadata):
+                if catalog is None:
+                    catalog = _controller_catalog(client_request, machine_code)
+                add_controller_descriptions(metadata, catalog)
             json_data.append(
                 {
                     "message_id": row[0],

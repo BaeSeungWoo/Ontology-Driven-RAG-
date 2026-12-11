@@ -46,58 +46,66 @@ function AnswerWithEvidence({ message = answer }: { message?: MessageItem }) {
 
 afterEach(() => { cleanup(); openPdf.mockReset(); scrollToCard.mockClear(); });
 
-function summary(label: RegExp, root: HTMLElement = document.body) {
-  return within(root).getByText((_, node) => node?.tagName === "SUMMARY" && label.test(node.textContent ?? ""));
-}
-
-function rankedChunk(index: number, branch: ThreewayBranch, documentName: string, rank?: number) {
+function rankedChunk(index: number, branch: ThreewayBranch, documentName: string, rank: number) {
   const item = chunk(index, branch);
   return { ...item, retrieval_rank: rank, metadata: { ...item.metadata, source_doc_name: documentName } };
 }
 
-it("groups cited cards by branch and document, orders by retrieval rank, and keeps first-mention numbers", () => {
+it("shows collapsed cards in first-mention order with visible document names and controller descriptions", () => {
+  const maintenance = "B-64485KO_01";
+  const parameters = "B-64490KO_05";
+  const manual = "DHF 8000 사용 설명서.pdf";
   const message = { ...answer,
-    content: "운전 [chunk:15] [chunk:14], 도면 [chunk:17], 점검 [chunk:6] [chunk:11] [chunk:20].",
-    metadata: { chunks: [
-      rankedChunk(15, "V", "정비 매뉴얼.pdf", 1), rankedChunk(14, "I", "정비 매뉴얼.pdf", 5),
-      rankedChunk(17, "M", "운전 매뉴얼.pdf", 3), rankedChunk(6, "I", "정비 매뉴얼.pdf"),
-      rankedChunk(11, "I", "정비 매뉴얼.pdf", 5), rankedChunk(20, "I", "알람 매뉴얼.pdf", 2),
-    ] },
+    content: "점검 [chunk:7] [chunk:99], 운전 [chunk:12], 파라미터 [chunk:4] [chunk:2] [chunk:7].",
+    metadata: {
+      chunks: [
+        rankedChunk(2, "I", parameters, 1), { ...rankedChunk(12, "V", manual, 2), similarity: 0.9 },
+        rankedChunk(4, "D", parameters, 11), rankedChunk(7, "M", maintenance, 7),
+      ],
+      controller_descriptions: { [maintenance]: "FANUC 보수설명서", [parameters]: "FANUC 파라미터설명서" },
+    },
   };
   render(<AnswerWithEvidence message={message} />);
-  const branches = [/^I\b.*4개$/, /^V\b.*1개$/, /^M\b.*1개$/].map(label => summary(label).closest("details")!);
-  expect(branches.every(branch => branch.open)).toBe(true);
-  expect(branches[0].compareDocumentPosition(branches[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(branches[1].compareDocumentPosition(branches[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  const alarm = summary(/알람 매뉴얼\.pdf\s*1개$/, branches[0]);
-  const maintenance = summary(/정비 매뉴얼\.pdf\s*3개$/, branches[0]);
-  expect(alarm.compareDocumentPosition(maintenance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect([alarm, maintenance].every(item => !item.closest("details")!.open)).toBe(true);
-  expect(summary(/정비 매뉴얼\.pdf\s*1개$/, branches[1])).toBeDefined();
-  fireEvent.click(maintenance);
-  const toggles = within(maintenance.closest("details")!).getAllByRole("button");
-  expect(toggles.map(toggle => within(toggle).getByText(/^\d+$/).textContent)).toEqual(["5", "2", "4"]);
-  expect(toggles.map(toggle => within(toggle).getByText(/^p\./).textContent)).toEqual(["p.21", "p.24", "p.16"]);
-  expect(screen.getByRole("link", { name: "참조 5" }).getAttribute("href")).toBe("#chunk-11");
+  const list = screen.getByRole("region", { name: "참조 요약" });
+  const cards = within(list).getAllByRole("button");
+  expect(cards.map(card => within(card).getByText(/^\d+$/).textContent)).toEqual(["1", "2", "3", "4"]);
+  const branchLabels = ["M · 이미지로 찾은 페이지 근거", "V · 텍스트 벡터 검색", "D · 부품·항목 번호 추가 검색", "I · 그래프 문단·표"];
+  expect(cards.map(card => within(card).getByText(/^검색 순위 /).textContent))
+    .toEqual(["검색 순위 7", "검색 순위 2", "검색 순위 11", "검색 순위 1"]);
+  expect(cards.map(card => within(card).getByText(/^p\./).textContent)).toEqual(["p.17", "p.22", "p.14", "p.12"]);
+  expect(screen.getAllByRole("link", { name: /참조/ }).map(link => link.getAttribute("href")))
+    .toEqual(["#chunk-7", "#chunk-12", "#chunk-4", "#chunk-2"]);
+  for (const [index, name] of [maintenance, manual, parameters, parameters].entries()) {
+    expect(cards[index].getAttribute("aria-expanded")).toBe("false");
+    expect(cards[index].closest("details")).toBeNull();
+    const branchLabel = within(cards[index]).getByText((_, node) =>
+      node?.tagName === "STRONG" && node.textContent === branchLabels[index]);
+    expect(branchLabel.closest(".sr-only")).toBeNull();
+    const title = within(cards[index]).getByText((_, node) =>
+      node?.tagName === "STRONG" && !!node.textContent?.includes(name));
+    expect(title.closest(".sr-only")).toBeNull();
+  }
+  expect(cards[0].textContent).toContain(`${maintenance} - FANUC 보수설명서`);
+  expect(cards[1].textContent).not.toContain(" - ");
+  for (const card of cards.slice(2)) expect(card.textContent).toContain(`${parameters} - FANUC 파라미터설명서`);
+  fireEvent.click(cards[0]);
+  fireEvent.click(screen.getByRole("button", { name: "참고문서 열기" }));
+  expect(openPdf).toHaveBeenCalledWith(expect.objectContaining({ sourceDocName: maintenance, pageRange: "17" }));
 });
 
-it("reopens both manually collapsed groups and scrolls back to the same citation after switching tabs", async () => {
+it("reopens a collapsed card and scrolls back to the same citation after switching tabs", async () => {
   render(<AnswerWithEvidence />);
   const clickMarker = () => fireEvent.click(screen.getByRole("link", { name: "참조 2" }));
   clickMarker();
-  const branch = summary(/^I\b.*2개$/);
-  const manual = summary(/Manual-2\.pdf\s*1개$/, branch.closest("details")!);
-  expect(manual.closest("details")!.open).toBe(true);
-  fireEvent.click(manual);
-  fireEvent.click(branch);
-  expect(manual.closest("details")!.open).toBe(false);
-  expect(branch.closest("details")!.open).toBe(false);
+  const card = () => screen.getByRole("button", { name: /Manual-2.pdf/ });
+  expect(card().getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(card());
+  expect(card().getAttribute("aria-expanded")).toBe("false");
   scrollToCard.mockClear();
   clickMarker();
   await waitFor(() => {
-    expect(branch.closest("details")!.open).toBe(true);
-    expect(manual.closest("details")!.open).toBe(true);
-    expect(scrollToCard.mock.contexts.at(-1)).toBe(screen.getByRole("button", { name: /Manual-2.pdf/ }));
+    expect(card().getAttribute("aria-expanded")).toBe("true");
+    expect(scrollToCard.mock.contexts.at(-1)).toBe(card());
   });
   fireEvent.click(screen.getByRole("button", { name: "도면·래더" }));
   expect(screen.queryByText("근거 원문 2")).toBeNull();
@@ -106,7 +114,7 @@ it("reopens both manually collapsed groups and scrolls back to the same citation
   await waitFor(() => {
     expect(screen.getByRole("button", { name: /문서 근거/ }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("근거 원문 2")).toBeDefined();
-    expect(scrollToCard.mock.contexts.at(-1)).toBe(screen.getByRole("button", { name: /Manual-2.pdf/ }));
+    expect(scrollToCard.mock.contexts.at(-1)).toBe(card());
   });
   fireEvent.click(screen.getByRole("button", { name: "참고문서 열기" }));
   expect(openPdf).toHaveBeenCalledWith(expect.objectContaining({ referenceLabel: "참조2", pageRange: "12" }));
@@ -125,7 +133,7 @@ it("matches the three numbered citations to cards and groups the other seventeen
   ]);
   fireEvent.click(links[2]);
   const citedCard = screen.getByRole("button", { name: /V · 텍스트 벡터 검색.*Manual-12.pdf/ }).closest("article")!;
-  expect(within(citedCard).getByTitle("텍스트 벡터 검색").textContent).toBe("V");
+  expect(within(citedCard).getByText("V").closest("strong")?.textContent).toBe("V · 텍스트 벡터 검색");
   expect(within(citedCard).getByText("근거 원문 12")).toBeDefined();
   fireEvent.click(within(citedCard).getByRole("button", { name: "참고문서 열기" }));
   expect(openPdf).toHaveBeenCalledWith(expect.objectContaining({
@@ -142,11 +150,15 @@ it("matches the three numbered citations to cards and groups the other seventeen
   }));
 });
 
-it("uses the same citation number and PDF target after loading a saved answer again", () => {
-  const saved = JSON.stringify(answer);
+it("restores controller descriptions and the same citation number and PDF target from a saved answer", () => {
+  const saved = JSON.stringify({ ...answer, metadata: { ...answer.metadata, controller_descriptions: {
+    "Manual-2.pdf": "컨트롤러 파라미터 설명서",
+  } } });
   const view = render(<AnswerWithEvidence />);
   view.unmount();
   render(<AnswerWithEvidence message={JSON.parse(saved)} />);
+  expect(screen.getByRole("button", { name: /Manual-2.pdf - 컨트롤러 파라미터 설명서/ })
+    .getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(screen.getByRole("link", { name: "참조 2" }));
   fireEvent.click(screen.getByRole("button", { name: "참고문서 열기" }));
   expect(openPdf).toHaveBeenCalledWith(expect.objectContaining({

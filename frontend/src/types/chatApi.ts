@@ -35,6 +35,7 @@ export type ChatMetadata = Record<string, unknown> & {
   tables?: string[];
   chunks?: ChatChunk[];
   used_chunks?: ChatChunk[];
+  controller_descriptions?: Record<string, string>;
 };
 
 export type ResolvedDocument = {

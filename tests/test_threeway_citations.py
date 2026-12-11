@@ -1,12 +1,14 @@
 import asyncio
+from contextlib import asynccontextmanager
 import json
 import re
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
 from app.core import answer_jobs, threeway_v2
+from app.routers import historyRouter
 from services.threeway_v2 import worker
 from graphrag3way import settings
 from graphrag3way.generate import Generator
@@ -87,25 +89,39 @@ def test_final_citations_match_offered_pdf_pages(chat, streaming, monkeypatch):
     ]
     assert result["answer"] == "Display [chunk:2]. Speed [chunk:3]. Display [chunk:2]."
 
+    machine = {"document": {"controller": [{"filename": "Manual B.PdF", "description": "Controller guide"}]}}
+    load = Mock(return_value={"M005": machine, "M003": {}})
+    monkeypatch.setattr(threeway_v2, "load_machine_info", load)
+    monkeypatch.setattr(threeway_v2, "registered_bundle", Mock(return_value="bundle"))
+    pool = Mock()
+
+    @asynccontextmanager
+    async def admission(bundle):
+        yield False, asyncio.sleep(0, result=object())
+
+    pool.admission = admission
+    monkeypatch.setattr(threeway_v2, "worker_pool", lambda: pool)
+    monkeypatch.setattr(threeway_v2, "send_request", Mock())
+    monkeypatch.setattr(threeway_v2, "read_event", AsyncMock(side_effect=[*events, {"type": "result", "data": result}]))
+    scope = {"factory_id": "yunam", "machine_code": "M005"}
+    descriptions = {"Manual B": "Controller guide"}
     if streaming:
         assert {"type": "replace", "data": ""} in events
-
-        async def worker_events(*args, **kwargs):
-            for event in events:
-                yield event
-            yield {"type": "result", "data": result}
-
-        monkeypatch.setattr(threeway_v2, "worker_events", worker_events)
         save = Mock()
         monkeypatch.setattr(answer_jobs.database, "updateChatMessage", save)
         job = answer_jobs.AnswerJob(1, 2, "3wayVer2", "operator")
-        stream_events = threeway_v2.stream_threeway_v2("Settings?", factory_id="yunam", machine_code="M005")
+        stream_events = threeway_v2.stream_threeway_v2("Settings?", **scope)
         asyncio.run(job.run(stream_events))
         _, saved_answer, saved_metadata = save.call_args.args
         assert job.status == "completed"
         assert job.snapshot()["content"] == saved_answer == result["answer"]
         assert job.snapshot()["metadata"]["used_chunks"] == metadata["used_chunks"]
         assert json.loads(saved_metadata)["used_chunks"] == metadata["used_chunks"]
+        assert json.loads(saved_metadata)["controller_descriptions"] == descriptions
+    else:
+        answer = asyncio.run(threeway_v2.answer_threeway_v2("Settings?", **scope))
+        assert answer == {"answer": result["answer"], "metadata": {**metadata, "controller_descriptions": descriptions}}
+    load.assert_called_once_with(factory_id="yunam")
 
 
 def test_uncited_answer_keeps_only_reference_cards(chat):
@@ -113,3 +129,41 @@ def test_uncited_answer_keeps_only_reference_cards(chat):
     metadata = threeway_v2.answer_metadata(worker.answer(None, "Settings?"))
     assert len(metadata["chunks"]) == 4
     assert metadata["used_chunks"] == []
+
+
+def test_existing_answers_receive_only_matching_machine_controller_descriptions(monkeypatch):
+    def evidence(*names):
+        return [{"metadata": {"source_doc_name": name}} for name in names]
+
+    def row(idx, mode, metadata):
+        return (idx, 41, "assistant", "Old answer", "", None, None, mode, json.dumps(metadata), None, None)
+
+    controller = [
+        {"filename": "Part 1.PDF", "description": " Control settings "},
+        {"filename": "Part 11.pdf", "description": "Another volume"},
+        {"filename": "Part.02.pdf", "description": "Alarms"},
+        {"filename": "Conflict.pdf", "description": "First"},
+        {"filename": "CONFLICT.PDF", "description": "Second"},
+        "Legacy.pdf", {"filename": "NoDescription.pdf"}, {"filename": "Empty.pdf", "description": " "},
+    ]
+    machine = {"document": {"controller": controller, "manual": [{"filename": "Manual.pdf", "description": "Manual"}]}}
+    machines = {"M003": machine, "M005": {"document": {"controller": [{"filename": "Foreign.pdf", "description": "Other"}]}}}
+    rows = [
+        row(1, "3wayVer2", {"chunks": evidence("part 1", "Conflict", "Part 1 extra", "Legacy", "NoDescription", "Empty", "Manual", "Foreign")}),
+        row(2, "3wayVer2", {"used_chunks": evidence("PART.02.PDF")}),
+        row(3, "rag", {"chunks": evidence("part 1")}),
+        row(4, "3wayVer2", {"document_open_request": True, "chunks": evidence("part 1")}),
+    ]
+    request = object()
+    load = Mock(return_value=machines)
+    monkeypatch.setattr(historyRouter, "request_factory", lambda req: "yunam")
+    monkeypatch.setattr(historyRouter, "load_machine_info", load)
+    monkeypatch.setattr(historyRouter.database, "getChatSessionInfo", lambda session_id: {"machine_code": "M003", "factory": "yunam"})
+    monkeypatch.setattr(historyRouter.database, "getChatMessagesBySession", lambda session_id: rows)
+    messages = historyRouter.getMessages(historyRouter.GetMessagesRequest(session_id=41), request)
+    assert [m["metadata"].get("controller_descriptions") for m in messages] == [
+        {"part 1": "Control settings"}, {"PART.02.PDF": "Alarms"}, None, None,
+    ]
+    load.assert_called_once_with(request)
+    saved = asyncio.run(historyRouter.watch_answer(41, 2, request))
+    assert saved["metadata"]["controller_descriptions"] == {"PART.02.PDF": "Alarms"}

@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 from time import monotonic
+import unicodedata
 
 from fastapi import HTTPException
 import psutil
@@ -28,6 +29,38 @@ WORKER = ROOT / "services/threeway_v2/worker.py"
 WORKER_TIMEOUT = 600
 log = logging.getLogger(__name__)
 _pool: WorkerPool | None = None
+
+
+def _pdf_name_key(name: str) -> str:
+    return unicodedata.normalize("NFC", name.strip()).casefold().removesuffix(".pdf")
+
+
+def controller_description_catalog(machine):
+    groups = machine.get("document")
+    if not isinstance(groups, dict):
+        return {}
+    descriptions = {}
+    for entry in groups.get("controller") or []:
+        if not isinstance(entry, dict):
+            continue
+        name, description = entry.get("filename"), entry.get("description")
+        if isinstance(name, str) and name.strip() and isinstance(description, str) and description.strip():
+            descriptions.setdefault(_pdf_name_key(name), set()).add(description.strip())
+    return {name: next(iter(values)) for name, values in descriptions.items() if len(values) == 1}
+
+
+def add_controller_descriptions(metadata, catalog):
+    matched = {}
+    for group in ("chunks", "used_chunks"):
+        for chunk in metadata.get(group) or []:
+            source = chunk.get("metadata") if isinstance(chunk, dict) else None
+            name = source.get("source_doc_name") if isinstance(source, dict) else None
+            if isinstance(name, str) and (description := catalog.get(_pdf_name_key(name))):
+                matched[name] = description
+    if matched:
+        metadata["controller_descriptions"] = matched
+    else:
+        metadata.pop("controller_descriptions", None)
 
 
 def supports_threeway(factory_id: str, machine_code: str, machine: dict) -> bool:
@@ -172,6 +205,11 @@ async def worker_events(operation, *, factory_id: str, machine_code: str, **payl
                 completed = True
                 if event["type"] == "error":
                     raise HTTPException(502, event["data"])
+                if operation in {"answer", "stream"}:
+                    result = event["data"]
+                    metadata = answer_metadata(result)
+                    add_controller_descriptions(metadata, controller_description_catalog(machine))
+                    event["data"] = {"answer": result["answer"], "metadata": metadata}
                 yield event
                 return
             if event["type"] == "progress" and operation == "stream":
@@ -214,8 +252,7 @@ def answer_metadata(result):
 
 
 async def answer_threeway_v2(question, *, factory_id: str, machine_code: str):
-    result = await invoke("answer", question=question, factory_id=factory_id, machine_code=machine_code)
-    return {"answer": result["answer"], "metadata": answer_metadata(result)}
+    return await invoke("answer", question=question, factory_id=factory_id, machine_code=machine_code)
 
 
 async def stream_threeway_v2(question, *, factory_id: str, machine_code: str):
@@ -224,6 +261,6 @@ async def stream_threeway_v2(question, *, factory_id: str, machine_code: str):
             if event["type"] == "result":
                 result = event["data"]
                 yield {"type": "replace", "data": result["answer"]}
-                yield {"type": "metadata", "data": answer_metadata(result)}
+                yield {"type": "metadata", "data": result["metadata"]}
             else:
                 yield event
