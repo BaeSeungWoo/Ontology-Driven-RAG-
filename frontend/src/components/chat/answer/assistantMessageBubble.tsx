@@ -77,7 +77,7 @@ export default function AssistantMessageBubble({
   const elapsedLabel = typeof elapsedMs === "number" && Number.isFinite(elapsedMs) && elapsedMs >= 0
     ? `${(elapsedMs / 1000).toFixed(1)}s`
     : "시간 미기록";
-  const citedChunkCount = message.metadata?.used_chunks
+  const citedChunkCount = !isThreeway && message.metadata?.used_chunks
     ? new Set(message.metadata.used_chunks.map((chunk) => chunk.index)).size
     : getReferenceItems(message.text, message.metadata).length;
 

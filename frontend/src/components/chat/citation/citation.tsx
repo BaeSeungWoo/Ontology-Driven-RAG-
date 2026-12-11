@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, FileText, Network, Workflow } from "lucide-react";
-import type { ChatChunk, ChatMetadata, MessageItem } from "@/types/chatApi";
+import type { ChatChunk, ChatMetadata, MessageItem, ThreewayBranch } from "@/types/chatApi";
 import ChunkAsset from "./chunkAsset";
 import LadderSignalOverlay from "./ladderSignalOverlay";
 import { toCitationDisplayText } from "../answer/citationText";
@@ -22,6 +22,19 @@ import {
 import styles from "./citation.module.css";
 
 const evidenceTabs = ["문서 근거", "도면·래더", "지식그래프"] as const;
+const branchNames: Record<ThreewayBranch, string> = {
+  I: "그래프 문단·표",
+  V: "텍스트 벡터 검색",
+  M: "이미지로 찾은 페이지 근거",
+  D: "부품·항목 번호 추가 검색",
+};
+const referenceGroups = ["I", "V", "M", "D", "unknown"] as const;
+
+function evidenceBranch(chunk?: ChatChunk) {
+  const branch = chunk?.threeway_branch;
+  return branch && Object.hasOwn(branchNames, branch) ? branch : "unknown";
+}
+
 function getEvidenceTab(chunk?: ChatChunk) {
   return chunk?.metadata.source_kind === "electrical" || chunk?.metadata.ladder_diagram || chunk?.metadata.container_type === "ladder"
     ? "도면·래더" : "문서 근거";
@@ -86,6 +99,10 @@ export default function Citation({
       ?? activeMetadata?.used_chunks?.find((chunk) => chunk.index === item.chunkIndex),
   }));
   const visibleCards = referenceCards.filter(card => getEvidenceTab(card.chunk) === activeTab);
+  const showThreewayEvidence = activeMessage?.llm_mode === "3wayVer2" && activeTab === "문서 근거"
+    && !activeMetadata?.document_open_request && !activeMetadata?.document_choices
+    && !activeMetadata?.opened_document && activeMetadata?.ui_action?.type !== "open_document"
+    && (!isActiveMessageGenerating || activeChunks.length > 0);
   const otherChunks = activeChunks.filter(chunk =>
     (chunk.metadata.source_kind === "threeway" || activeMessage?.llm_mode === "3wayVer2") &&
     getEvidenceTab(chunk) === activeTab && !referenceItems.some(item => item.chunkIndex === chunk.index));
@@ -296,7 +313,7 @@ export default function Citation({
               activeMessage.metadata ?? undefined,
             ) : ""}
             isGenerating={isActiveMessageGenerating}
-          /> : visibleCards.length === 0 && otherChunks.length === 0 && <div className={styles.emptyEvidence} role="status">
+          /> : !showThreewayEvidence && visibleCards.length === 0 && otherChunks.length === 0 && <div className={styles.emptyEvidence} role="status">
             <EmptyIcon size={50} strokeWidth={1.6} aria-hidden="true" />
             <h3>{isNewQuestion ? "답변의 근거가 모이는 곳" : `${activeTab}가 없습니다`}</h3>
             <p>{isLoading ? "답변과 관련된 근거를 확인하고 있어요." : isNewQuestion ? <>
@@ -304,11 +321,22 @@ export default function Citation({
             </> : "이 답변에 연결된 근거가 있으면 여기에 표시됩니다."}</p>
           </div>}
         </>}
-        {activeMessage && (visibleCards.length > 0 || otherChunks.length > 0) ? (
+        {activeMessage && (showThreewayEvidence || visibleCards.length > 0 || otherChunks.length > 0) ? (
           <section className={styles.referenceCardsArea} aria-label="참조 요약">
             <div className={styles.referenceCardList}>
+              {showThreewayEvidence && <h3 className={styles.evidenceHeading}>답변에서 인용한 근거 {visibleCards.length}개</h3>}
               {visibleCards.map(({ chunkIndex, label, chunk }) => renderReferenceCard(chunkIndex, chunk, label))}
-              {otherChunks.length > 0 && <details key={activeMessage.message_id} className={styles.otherEvidence}>
+              {showThreewayEvidence ? <>
+                <h3 className={styles.evidenceHeading}>참고 근거 {otherChunks.length}개</h3>
+                {referenceGroups.map(branch => {
+                  const chunks = otherChunks.filter(chunk => evidenceBranch(chunk) === branch);
+                  if (!chunks.length) return null;
+                  return <details key={`${activeMessage.message_id}-${branch}`} className={styles.otherEvidence}>
+                    <summary>{branch === "unknown" ? "경로 미기록" : `${branch} · ${branchNames[branch]}`} {chunks.length}개</summary>
+                    {chunks.map(chunk => renderReferenceCard(chunk.index, chunk))}
+                  </details>;
+                })}
+              </> : otherChunks.length > 0 && <details key={activeMessage.message_id} className={styles.otherEvidence}>
                 <summary>참고 근거 {otherChunks.length}개</summary>
                 {otherChunks.map(chunk => renderReferenceCard(chunk.index, chunk))}
               </details>}
@@ -327,6 +355,7 @@ export default function Citation({
     const isCms = chunk?.metadata?.source_kind === "cms";
     const knowledgeRow = chunk?.metadata?.source_kind === "waff_knowledge" ? chunk.metadata.source_row : null;
     const score = chunk?.similarity ?? chunk?.rrf_score ?? chunk?.bm25_score;
+    const branch = evidenceBranch(chunk);
 
     return (
       <article key={chunkIndex} className={`${styles.referenceCard} ${isExpanded ? styles.referenceCardActive : ""}`}>
@@ -334,6 +363,8 @@ export default function Citation({
           onClick={() => handleReferenceCardClick(messageId, chunkIndex)}>
           <span className={styles.referenceCardMeta}>
             {label !== undefined && <span className={styles.referenceCardNumber}>{label}</span>}
+            {showThreewayEvidence && branch !== "unknown" && <abbr className={styles.branchBadge}
+              title={branchNames[branch]} aria-label={`${branch} · ${branchNames[branch]}`}>{branch}</abbr>}
             <span className={styles.referenceCardScore}>
               {isCms ? "DB 조회 근거" : typeof score === "number"
                 ? `관련도 ${score.toFixed(3)}`

@@ -202,12 +202,14 @@ async def search_threeway_v2(question, *, factory_id: str, machine_code: str, fi
 
 def answer_metadata(result):
     chunks = [
-        {"index": index, "retrieval_rank": index, "document": item["text"],
+        {"index": item["index"], "retrieval_rank": item["index"], "document": item["text"],
          "metadata": {**item["metadata"], "source_kind": "threeway", "chunk_id": item["id"]},
          "threeway_branch": item["branch"]}
-        for index, item in enumerate(result["items"], 1)
+        for item in result["items"]
     ]
-    return {"chunks": chunks, "images": [], "tables": [], "threeway_retrieved": result["retrieved"],
+    used = {int(i) for i in re.findall(r"\[chunk:(\d+)\]", result["answer"], re.I)}
+    return {"chunks": chunks, "used_chunks": [chunk for chunk in chunks if chunk["index"] in used],
+            "images": [], "tables": [], "threeway_retrieved": result["retrieved"],
             "threeway_source_order": result["source_order"]}
 
 

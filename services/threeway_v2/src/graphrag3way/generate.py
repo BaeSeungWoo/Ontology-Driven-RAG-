@@ -123,6 +123,12 @@ SYSTEM_FUSION_V3 = SYSTEM_FUSION_V2.replace(
     "  [I] passages and tables found through the manual's knowledge graph and table graph\n"
 ).replace("e.g. '... is 1 MB [A][B].'", "e.g. '... is 1 MB [I][V].'").replace("(e.g. 'USED: A, C')", "(e.g. 'USED: I, M')")
 SYSTEM_SYNTH_V3 = SYSTEM_SYNTH_V2
+CITATION_INSTRUCTIONS = (
+    "\nAfter each factual claim supported by the evidence, copy the exact [chunk:n] marker from the "
+    "supporting evidence block. If several blocks support the claim, cite each one separately. "
+    "Verify the drafts against these blocks. Omit unsupported facts and never invent a marker. "
+    "Use only these chunk markers for citations, without branch labels or a separate source list.")
+CHUNK_CITATION = re.compile(r"\[chunk:[^\]\r\n]*\]", re.IGNORECASE)
 HEADINGS_VMI = {
     "V": "=== [V] Text chunks (dense search) ===",
     "M": "=== [M] Text and tables on pages retrieved by page image (figures, photos, screens, callouts) ===",
@@ -156,18 +162,19 @@ STRIP_IDX = re.compile(r"^\d+:")     # passage content is "<chunk index>:<text>"
 
 # ---------------------------------------------------------------------- evidence text
 def render(item: dict[str, Any], rank: int) -> str:
+    label = f"chunk:{item['citation_index']}" if "citation_index" in item else rank
     if item["type"] == "table":
         t = item["table"]
         if settings.TABLE_ROWS == "records":   # one line per row, each value next to its column name
             head = [str(h).strip() or f"col{j + 1}" for j, h in enumerate(t["header"])]
             rows = ["- " + "; ".join(f"{h}: {str(v).strip()}" for h, v in zip(head, row) if str(v).strip())
                     for row in t["rows"]]
-            return (f"[{rank}] table {item['id']}\nCaption: {item.get('caption', '')}\n"
+            return (f"[{label}] table {item['id']}\nCaption: {item.get('caption', '')}\n"
                     f"Columns: {' | '.join(head)}\n" + "\n".join(r for r in rows if r != "- "))
-        return (f"[{rank}] table {item['id']}\nCaption: {item.get('caption', '')}\n"
+        return (f"[{label}] table {item['id']}\nCaption: {item.get('caption', '')}\n"
                 f"Headers: {t['header']}\nRows: {t['rows']}")
     text = STRIP_IDX.sub("", item["content"], count=1) if settings.PROMPTS == "v2" else item["content"]
-    return f"[{rank}] passage {item['id']}\n{text}"   # passages and figure pages
+    return f"[{label}] passage {item['id']}\n{text}"   # passages and figure pages
 
 
 def fit(blocks: list[str], budget: int | None = None) -> list[str]:
@@ -563,10 +570,11 @@ class Generator:
             raw = self.chat(SYSTEM_FUSION_V3, f"{self.context_vmi(branches)}\n\nQuestion: {question}\n\nAnswer:")
         return self._result_vmi(question, mode, branches, **parse_labels(raw, "VMID"))
 
-    def _final_vmi(self, prompt, emit):
+    def _final_vmi(self, prompt, emit, system):
         if emit is None:
-            return self.chat(SYSTEM_SYNTH_V3, prompt).strip()
-        system = f"{SYSTEM_SYNTH_V3}\n{settings.ANSWER_NOTE}" if settings.ANSWER_NOTE else SYSTEM_SYNTH_V3
+            return self.chat(system, prompt).strip()
+        if settings.ANSWER_NOTE:
+            system = f"{system}\n{settings.ANSWER_NOTE}"
         chunks = []
         from contextlib import closing
         with closing(self._chat.stream(system, prompt)) as stream:
@@ -576,7 +584,8 @@ class Generator:
         return "".join(chunks).strip()
 
     #region Fusion_draft_VMI
-    def fusion_draft_vmi(self, question: str, top_k: int = 5, use: str = "VMI", *, emit=None) -> dict:
+    def fusion_draft_vmi(self, question: str, top_k: int = 5, use: str = "VMI", *, emit=None,
+                         prepare_citations=None) -> dict:
         # cllect_vmi 로 자료를 검색, 경로별 결과를 branchs에 적재.
         branches = self.collect_vmi(question, top_k, use, emit=emit)
 
@@ -610,10 +619,19 @@ class Generator:
                 have |= {it["content"].split(") ", 1)[-1] for it in branches.get("M") or []}
                 # 질문과 d1에 나온 부품/항목 번호를 뽑아 그 번호를 언급하는 다른 문단을 찾음. have에 있는 텍스트는 추가 검색 후보에서 제외
                 hop = self.id_hop(f"{question}\n{d1}", have)
-            # 추가 근거가 있다면 [D]라는 새 브랜치를 만들고 ctx를 재생성. 이 근거를 최종 답변 프롬프트에 넣음
+            # 추가 근거가 있다면 [D]라는 새 브랜치로 최종 답변 프롬프트에 포함한다.
             if hop:
                 branches = {**branches, "D": hop}
-                ctx = self.context_vmi(branches)
+
+        system = SYSTEM_SYNTH_V3
+        if prepare_citations is not None:
+            _progress(emit, "citations", "인용할 문서와 페이지를 연결하는 중")
+            evidence = prepare_citations(branches)
+            ctx = self.context_vmi(evidence)
+            valid_markers = {f"[chunk:{item['citation_index']}]" for hits in evidence.values() for item in hits}
+            system += CITATION_INSTRUCTIONS
+        elif "D" in branches:
+            ctx = self.context_vmi(branches)
 
         # ctx, 질문, 초안1, 초안2를 합쳐 최종 답변용 프롬프트를 생성
         _progress(emit, "final_answer", "최종 답변을 작성하는 중")
@@ -621,7 +639,7 @@ class Generator:
 
         with timing.stage("G.final"):
             # 최종 답변생성 final_vmi를 호출. 토큰을 모은 전체 문자열을 final에 적재
-            final = self._final_vmi(f"{user}\n\nFinal answer:", emit)
+            final = self._final_vmi(f"{user}\n\nFinal answer:", emit, system)
         
         # 최종답변 검사
         if settings.ID_CHECK:
@@ -638,9 +656,14 @@ class Generator:
                     # 기존 프롬프트에 문제가 된 번호와 "근거에 나온 번호만 사용하라"는 지시를 덧붙여 _final_vmi()를 한번 더 호출하여 결과 재생성
                     final = self._final_vmi(f"{user}\n\nNote: a previous final answer gave {', '.join(bad)}, "
                                             "which the manual does not contain. Use only numbers printed in "
-                                            "the evidence.\n\nFinal answer:", emit)
+                                            "the evidence.\n\nFinal answer:", emit, system)
+        if prepare_citations is not None:
+            final = CHUNK_CITATION.sub(
+                lambda m: m[0].lower() if m[0].lower() in valid_markers else "", final).strip()
         # 정규식으로 final에서 [V], [D], [1,2] 같은 인용 표기를 제거함
         clean = re.sub(r"\s*\[(?:[A-DVMI]|\d+)(?:\s*,\s*(?:[A-DVMI]|\d+))*\]", "", final).strip()
+        if prepare_citations is not None:
+            clean = CHUNK_CITATION.sub("", clean).strip()
 
         # _result_vmi로 최종결과를 조립해 반환
         return self._result_vmi(question, f"fusion_draft:{use}", branches, answer=final,
