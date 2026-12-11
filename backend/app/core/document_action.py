@@ -27,7 +27,9 @@ class Intent(BaseModel):
 
 
 LADDER_LABELS = {"ladder", "ladder 정보", "래더", "래더 정보"}
-SCOPED_TOPIC = re.compile(r"(.+?)(?:\s+(?:안|중))?에서\s+(.+?)\s*(?:관련(?:된)?\s*)?(?:페이지|쪽|부분|문서|자료)")
+TOPIC_TARGET = r"(?:문서|자료|PDF|페이지|쪽|부분|매뉴얼|설명서)"
+SCOPED_TOPIC = re.compile(rf"(.+?)(?:\s+(?:안|중))?에서\s+(.+?)\s*(?:관련(?:된|한)?\s*)?{TOPIC_TARGET}", re.I)
+RELATED_TOPIC = re.compile(rf"(.+?)\s*관련(?:된|한)?\s*{TOPIC_TARGET}", re.I)
 UNSPECIFIED_DOCUMENT = {"문서", "자료", "pdf"}
 ASK_DOCUMENT = "열 PDF의 파일명이나 문서 종류를 알려주세요."
 MEMORY_NOTICE = "이 문서 열기 요청과 선택 내역은 이후 질문의 대화 맥락에 사용하지 않습니다."
@@ -105,7 +107,7 @@ def requested_titles(question, opening):
                 yield title
 
 
-def requested_document(question, catalog, opening):
+def requested_document(question, catalog, opening, *, allow_related=True):
     kinds = set(catalog.values()) - {""}
     for title in requested_titles(question, opening):
         key = document_key(title)
@@ -122,8 +124,8 @@ def requested_document(question, catalog, opening):
         scoped_topic = SCOPED_TOPIC.fullmatch(" ".join(title.split()))
         if scoped_topic and (kind := DOCUMENT_GROUP_KEYWORDS.get(scoped_topic[1].casefold())):
             return Intent(action="related", term=scoped_topic[2], kind=kind), False
-        if re.fullmatch(r"파라미터\s*관련\s*(?:문서|자료|pdf)", category):
-            return Intent(action="related", term="파라미터", kind=""), False
+        if allow_related and not scoped_topic and (related := RELATED_TOPIC.fullmatch(title)):
+            return Intent(action="related", term=related[1].strip(), kind=""), False
         if any(key in document_key(name) for name in catalog):
             return Intent(action="title", term=title, kind=""), False
     return None, False
@@ -253,6 +255,7 @@ async def document_reply(service, request, machine, asset_root, read_history):
         return None
     if re.search(r"(?:열|띄울|보여줄)\s*필요\s*없|(?:열지|띄우지|보여주지)\s*(?:마|말)", question):
         return None
+    topic = ""
     try:
         selected = request.selected_citation
         rows = await asyncio.to_thread(read_history, request.session_id, selected.message_id if selected else None)
@@ -273,7 +276,6 @@ async def document_reply(service, request, machine, asset_root, read_history):
                     for doc in entries if isinstance(doc, dict) and doc.get("filename") in catalog and doc.get("manual_type")}
         page_match = PAGE.search(question)
         page = int(page_match[1] or page_match[2]) if page_match else None
-        topic = ""
         show_choices = False
         if choice:
             last = next((r for r in reversed(history) if r[1] == "assistant"), None)
@@ -285,11 +287,11 @@ async def document_reply(service, request, machine, asset_root, read_history):
                 return {"document_choices": selection_options}, f"1~{len(selection_options)} 중에서 골라 주세요."
             candidates = [selection_options[number - 1]]
         else:
-            intent, exact_title = requested_document(question, catalog, opening)
             description_matches = []
             reference = REFERENCE.search(question)
             citation = reference or re.search(r"인용|참고문서|참조", question) or (
                 selected and (explicit_citation(question) or re.search(r"선택한\s*(?:문서|도면)", question)))
+            intent, exact_title = requested_document(question, catalog, opening, allow_related=not citation)
             if intent is None and citation:
                 intent = Intent(action="citation", term="", kind="electrical" if "도면" in question else "")
             elif intent is None and explicit_citation(question):
@@ -474,6 +476,8 @@ async def document_reply(service, request, machine, asset_root, read_history):
         return {"document_choices": options}, "\n\n".join((prompt, list_text, MEMORY_NOTICE))
     except Exception:
         logging.getLogger(__name__).exception("Document command could not be resolved")
+        if topic:
+            return {}, f"‘{topic}’ 관련 페이지를 검색하지 못했습니다. 잠시 후 다시 요청해 주세요."
         if opening.search(question) and re.search(r"문서|매뉴얼|도면|참조|참고|pdf|페이지|그거", question, re.I):
             return {}, "문서를 확인하지 못했습니다. 문서명이나 참조 번호로 다시 요청해 주세요."
         return None
