@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, FileText, Network, Workflow } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, ChevronUp, FileText, Network, Workflow } from "lucide-react";
 import type { ChatChunk, ChatMetadata, MessageItem, ThreewayBranch } from "@/types/chatApi";
 import ChunkAsset from "./chunkAsset";
 import LadderSignalOverlay from "./ladderSignalOverlay";
@@ -33,6 +33,30 @@ const referenceGroups = ["I", "V", "M", "D", "unknown"] as const;
 function evidenceBranch(chunk?: ChatChunk) {
   const branch = chunk?.threeway_branch;
   return branch && Object.hasOwn(branchNames, branch) ? branch : "unknown";
+}
+
+function documentName(chunk?: ChatChunk) {
+  const name = chunk?.metadata.source_doc_name;
+  return typeof name === "string" && name.trim() ? name : "문서명 없음";
+}
+
+type CitedCard = { chunkIndex: number; label: number; chunk?: ChatChunk };
+
+function groupCitedCards(cards: CitedCard[]) {
+  return referenceGroups.map(branch => {
+    const ranked = cards.filter(card => evidenceBranch(card.chunk) === branch).sort((a, b) =>
+      (a.chunk?.retrieval_rank ?? a.chunkIndex) - (b.chunk?.retrieval_rank ?? b.chunkIndex) ||
+      a.chunkIndex - b.chunkIndex);
+    // Insertion order puts the document with the best-ranked card first.
+    const documents = new Map<string, CitedCard[]>();
+    for (const card of ranked) {
+      const name = documentName(card.chunk);
+      const entries = documents.get(name);
+      if (entries) entries.push(card);
+      else documents.set(name, [card]);
+    }
+    return { branch, count: ranked.length, documents };
+  }).filter(group => group.count > 0);
 }
 
 function getEvidenceTab(chunk?: ChatChunk) {
@@ -70,6 +94,7 @@ export default function Citation({
   const [isDocumentLoading, setIsDocumentLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("문서 근거");
   const [ladderSignalMessageId, setLadderSignalMessageId] = useState<number | null>(null);
+  const selectedCitedButton = useRef<HTMLButtonElement>(null);
 
   const activeMessage = getActiveMessage(messages, activeAssistantMessageId);
   const latestAssistant = messages.findLast(message => message.role === "assistant");
@@ -77,6 +102,7 @@ export default function Citation({
   const activeMetadata: ChatMetadata | undefined = activeMessage?.metadata;
   const ladderChunks = useMemo(() => getLadderChunks(activeMetadata), [activeMetadata]);
   const selectedMessage = getSelectedMessage(messages, selectedCitation);
+  const threewaySelection = selectedMessage?.llm_mode === "3wayVer2" ? selectedCitation : null;
   const selectedChunk = getSelectedChunk(messages, selectedCitation);
   const selectedAlarmCode = selectedChunk?.metadata?.source_kind === "cms"
     ? parseCmsEvidence(selectedChunk.document)?.code : null;
@@ -141,7 +167,7 @@ export default function Citation({
 
   useEffect(() => {
     if (selectedChunk) setActiveTab(getEvidenceTab(selectedChunk));
-  }, [selectedChunk]);
+  }, [selectedChunk, threewaySelection]);
 
   useEffect(() => {
     if (isCollapsed || !selectedCitation) {
@@ -151,6 +177,16 @@ export default function Citation({
 
     setIsDetailOpen(true);
   }, [isCollapsed, selectedCitation]);
+
+  useEffect(() => {
+    const button = selectedCitedButton.current;
+    if (!button || !showThreewayEvidence || isCollapsed || !isDetailOpen) return;
+    for (let group = button.closest("details"); group; group = group.parentElement?.closest("details") ?? null) {
+      group.open = true;
+    }
+    const scrollOptions = { block: "start", inline: "nearest", container: "nearest" } as const;
+    button.scrollIntoView?.(scrollOptions);
+  }, [selectedCitation, selectedChunk?.index, showThreewayEvidence, isCollapsed, isDetailOpen]);
 
   const handleReferenceCardClick = (messageId: string, chunkIndex: number) => {
     const isSelected =
@@ -324,8 +360,23 @@ export default function Citation({
         {activeMessage && (showThreewayEvidence || visibleCards.length > 0 || otherChunks.length > 0) ? (
           <section className={styles.referenceCardsArea} aria-label="참조 요약">
             <div className={styles.referenceCardList}>
-              {showThreewayEvidence && <h3 className={styles.evidenceHeading}>답변에서 인용한 근거 {visibleCards.length}개</h3>}
-              {visibleCards.map(({ chunkIndex, label, chunk }) => renderReferenceCard(chunkIndex, chunk, label))}
+              {showThreewayEvidence ? <>
+                <h3 className={styles.evidenceHeading}><strong>답변에서 인용한 근거 {visibleCards.length}개</strong></h3>
+                {groupCitedCards(visibleCards).map(({ branch, count, documents }) => (
+                  <details key={`${activeMessage.message_id}-cited-${branch}`} className={styles.citedBranch} open>
+                    <summary>
+                      <span>{branch === "unknown" ? "경로 미기록" : `${branch} · ${branchNames[branch]}`}</span>
+                      <span>{count}개</span><ChevronRight size={15} aria-hidden="true" />
+                    </summary>
+                    {Array.from(documents, ([name, cards]) => (
+                      <details key={name} className={styles.citedDocument}>
+                        <summary><span>{name}</span><span>{cards.length}개</span><ChevronRight size={14} aria-hidden="true" /></summary>
+                        {cards.map(({ chunkIndex, label, chunk }) => renderReferenceCard(chunkIndex, chunk, label))}
+                      </details>
+                    ))}
+                  </details>
+                ))}
+              </> : visibleCards.map(({ chunkIndex, label, chunk }) => renderReferenceCard(chunkIndex, chunk, label))}
               {showThreewayEvidence ? <>
                 <h3 className={styles.evidenceHeading}>참고 근거 {otherChunks.length}개</h3>
                 {referenceGroups.map(branch => {
@@ -351,7 +402,8 @@ export default function Citation({
     if (!activeMessage) return null;
     const messageId = String(activeMessage.message_id);
     const isExpanded = selectedCitation?.messageId === messageId && selectedCitation.chunkIndex === chunkIndex && isDetailOpen;
-    const sourceDocName = typeof chunk?.metadata?.source_doc_name === "string" ? chunk.metadata.source_doc_name : "문서명 없음";
+    const groupedCitation = showThreewayEvidence && label !== undefined;
+    const sourceDocName = documentName(chunk);
     const isCms = chunk?.metadata?.source_kind === "cms";
     const knowledgeRow = chunk?.metadata?.source_kind === "waff_knowledge" ? chunk.metadata.source_row : null;
     const score = chunk?.similarity ?? chunk?.rrf_score ?? chunk?.bm25_score;
@@ -360,6 +412,7 @@ export default function Citation({
     return (
       <article key={chunkIndex} className={`${styles.referenceCard} ${isExpanded ? styles.referenceCardActive : ""}`}>
         <button type="button" className={styles.referenceCardToggle} aria-expanded={isExpanded}
+          ref={groupedCitation && isExpanded ? selectedCitedButton : undefined}
           onClick={() => handleReferenceCardClick(messageId, chunkIndex)}>
           <span className={styles.referenceCardMeta}>
             {label !== undefined && <span className={styles.referenceCardNumber}>{label}</span>}
@@ -375,7 +428,7 @@ export default function Citation({
             </span>}
             {isExpanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
           </span>
-          <strong className={styles.referenceCardDocument}>{sourceDocName}</strong>
+          <strong className={groupedCitation ? "sr-only" : styles.referenceCardDocument}>{sourceDocName}</strong>
         </button>
         {isExpanded && referenceDetail}
       </article>

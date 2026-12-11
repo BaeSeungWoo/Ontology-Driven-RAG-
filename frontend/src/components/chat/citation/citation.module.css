@@ -149,6 +149,38 @@
   font-size: 14px;
 }
 
+.evidenceHeading strong {
+  font-weight: 700;
+}
+
+.citedBranch,
+.citedDocument {
+  flex-shrink: 0;
+  border: 1px solid var(--chat-pane-border);
+  border-radius: 8px;
+  color: var(--chat-title-color);
+}
+
+.citedBranch summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  font-size: 13px;
+  line-height: 1.4;
+  list-style: none;
+  cursor: pointer;
+}
+
+.citedBranch > summary { font-weight: 700; }
+.citedBranch summary::-webkit-details-marker { display: none; }
+.citedBranch summary > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.citedBranch summary > svg { flex-shrink: 0; }
+.citedBranch[open] > summary > svg,
+.citedDocument[open] > summary > svg { transform: rotate(90deg); }
+.citedDocument { margin: 0 7px 6px 12px; }
+.citedDocument .referenceCard { width: auto; margin: 0 5px 5px; }
+
 .branchBadge {
   padding: 1px 5px;
   border: 1px solid var(--chat-pane-border);

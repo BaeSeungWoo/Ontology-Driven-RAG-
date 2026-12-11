@@ -1,12 +1,19 @@
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import AssistantMessageBubble from "@/components/chat/answer/assistantMessageBubble";
 import Citation from "@/components/chat/citation/citation";
 import type { SelectedCitation } from "@/components/chat/citation/citationUtils";
 import type { ChatChunk, MessageItem, ThreewayBranch } from "@/types/chatApi";
 
 const openPdf = vi.hoisted(() => vi.fn());
+const scrollToCard = vi.fn();
+const originalScroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+beforeAll(() => Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scrollToCard }));
+afterAll(() => {
+  if (originalScroll) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", originalScroll);
+  else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+});
 vi.mock("@/components/chat/figureExplanationProvider", () => ({
   usePdfDocument: () => openPdf,
   useLadderAnalysis: () => ({}),
@@ -37,7 +44,73 @@ function AnswerWithEvidence({ message = answer }: { message?: MessageItem }) {
   </>;
 }
 
-afterEach(() => { cleanup(); openPdf.mockReset(); });
+afterEach(() => { cleanup(); openPdf.mockReset(); scrollToCard.mockClear(); });
+
+function summary(label: RegExp, root: HTMLElement = document.body) {
+  return within(root).getByText((_, node) => node?.tagName === "SUMMARY" && label.test(node.textContent ?? ""));
+}
+
+function rankedChunk(index: number, branch: ThreewayBranch, documentName: string, rank?: number) {
+  const item = chunk(index, branch);
+  return { ...item, retrieval_rank: rank, metadata: { ...item.metadata, source_doc_name: documentName } };
+}
+
+it("groups cited cards by branch and document, orders by retrieval rank, and keeps first-mention numbers", () => {
+  const message = { ...answer,
+    content: "운전 [chunk:15] [chunk:14], 도면 [chunk:17], 점검 [chunk:6] [chunk:11] [chunk:20].",
+    metadata: { chunks: [
+      rankedChunk(15, "V", "정비 매뉴얼.pdf", 1), rankedChunk(14, "I", "정비 매뉴얼.pdf", 5),
+      rankedChunk(17, "M", "운전 매뉴얼.pdf", 3), rankedChunk(6, "I", "정비 매뉴얼.pdf"),
+      rankedChunk(11, "I", "정비 매뉴얼.pdf", 5), rankedChunk(20, "I", "알람 매뉴얼.pdf", 2),
+    ] },
+  };
+  render(<AnswerWithEvidence message={message} />);
+  const branches = [/^I\b.*4개$/, /^V\b.*1개$/, /^M\b.*1개$/].map(label => summary(label).closest("details")!);
+  expect(branches.every(branch => branch.open)).toBe(true);
+  expect(branches[0].compareDocumentPosition(branches[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(branches[1].compareDocumentPosition(branches[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const alarm = summary(/알람 매뉴얼\.pdf\s*1개$/, branches[0]);
+  const maintenance = summary(/정비 매뉴얼\.pdf\s*3개$/, branches[0]);
+  expect(alarm.compareDocumentPosition(maintenance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect([alarm, maintenance].every(item => !item.closest("details")!.open)).toBe(true);
+  expect(summary(/정비 매뉴얼\.pdf\s*1개$/, branches[1])).toBeDefined();
+  fireEvent.click(maintenance);
+  const toggles = within(maintenance.closest("details")!).getAllByRole("button");
+  expect(toggles.map(toggle => within(toggle).getByText(/^\d+$/).textContent)).toEqual(["5", "2", "4"]);
+  expect(toggles.map(toggle => within(toggle).getByText(/^p\./).textContent)).toEqual(["p.21", "p.24", "p.16"]);
+  expect(screen.getByRole("link", { name: "참조 5" }).getAttribute("href")).toBe("#chunk-11");
+});
+
+it("reopens both manually collapsed groups and scrolls back to the same citation after switching tabs", async () => {
+  render(<AnswerWithEvidence />);
+  const clickMarker = () => fireEvent.click(screen.getByRole("link", { name: "참조 2" }));
+  clickMarker();
+  const branch = summary(/^I\b.*2개$/);
+  const manual = summary(/Manual-2\.pdf\s*1개$/, branch.closest("details")!);
+  expect(manual.closest("details")!.open).toBe(true);
+  fireEvent.click(manual);
+  fireEvent.click(branch);
+  expect(manual.closest("details")!.open).toBe(false);
+  expect(branch.closest("details")!.open).toBe(false);
+  scrollToCard.mockClear();
+  clickMarker();
+  await waitFor(() => {
+    expect(branch.closest("details")!.open).toBe(true);
+    expect(manual.closest("details")!.open).toBe(true);
+    expect(scrollToCard.mock.contexts.at(-1)).toBe(screen.getByRole("button", { name: /Manual-2.pdf/ }));
+  });
+  fireEvent.click(screen.getByRole("button", { name: "도면·래더" }));
+  expect(screen.queryByText("근거 원문 2")).toBeNull();
+  scrollToCard.mockClear();
+  clickMarker();
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: /문서 근거/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("근거 원문 2")).toBeDefined();
+    expect(scrollToCard.mock.contexts.at(-1)).toBe(screen.getByRole("button", { name: /Manual-2.pdf/ }));
+  });
+  fireEvent.click(screen.getByRole("button", { name: "참고문서 열기" }));
+  expect(openPdf).toHaveBeenCalledWith(expect.objectContaining({ referenceLabel: "참조2", pageRange: "12" }));
+});
 
 it("matches the three numbered citations to cards and groups the other seventeen by retrieval path", async () => {
   render(<AnswerWithEvidence />);
