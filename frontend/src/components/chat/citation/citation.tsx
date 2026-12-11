@@ -388,17 +388,20 @@ export default function Citation({
           onClick={() => handleReferenceCardClick(messageId, chunkIndex)}>
           <span className={styles.referenceCardMeta}>
             {label !== undefined && <span className={styles.referenceCardNumber}>{label}</span>}
-            {isThreewayCitation ? <strong className={styles.citedBranchLabel}>
-              {branch === "unknown" ? "경로 미기록" : <>
-                <abbr className={styles.branchBadge} title={branchNames[branch]}>{branch}</abbr> · {branchNames[branch]}
-              </>}
-            </strong> : showThreewayEvidence && branch !== "unknown" && <abbr className={styles.branchBadge}
-              title={branchNames[branch]} aria-label={`${branch} · ${branchNames[branch]}`}>{branch}</abbr>}
-            <span className={styles.referenceCardScore}>
-              {isThreewayCitation ? rankLabel ?? "검색 순위 미기록" : isCms ? "DB 조회 근거" : typeof score === "number"
-                ? `관련도 ${score.toFixed(3)}`
-                : rankLabel ?? "참조 문서"}
-            </span>
+            {isThreewayCitation ? <span className={styles.citedRetrieval}>
+              <strong className={styles.citedBranchLabel}>
+                {branch === "unknown" ? "경로 미기록" : <>
+                  <abbr className={styles.branchBadge} title={branchNames[branch]}>{branch}</abbr> - {branchNames[branch]}
+                </>}
+              </strong>
+              <span className={styles.referenceCardScore}>{rankLabel ?? "검색 순위 미기록"}</span>
+            </span> : <>
+              {showThreewayEvidence && branch !== "unknown" && <abbr className={styles.branchBadge}
+                title={branchNames[branch]} aria-label={`${branch} · ${branchNames[branch]}`}>{branch}</abbr>}
+              <span className={styles.referenceCardScore}>
+                {isCms ? "DB 조회 근거" : typeof score === "number" ? `관련도 ${score.toFixed(3)}` : rankLabel ?? "참조 문서"}
+              </span>
+            </>}
             {!isCms && <span className={styles.referenceCardPage}>
               {typeof knowledgeRow === "number" ? `원문 ${knowledgeRow}행` : getChunkPageLabel(chunk) ?? "페이지 -"}
             </span>}

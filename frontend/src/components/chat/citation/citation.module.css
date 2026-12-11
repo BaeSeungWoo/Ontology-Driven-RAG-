@@ -153,6 +153,12 @@
   font-weight: 700;
 }
 
+.citedRetrieval {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
 .citedBranchLabel {
   color: var(--chat-title-color);
   font-size: 12px;
@@ -160,9 +166,16 @@
   word-break: keep-all;
 }
 
-.citedBranchLabel ~ .referenceCardScore,
-.citedBranchLabel ~ .referenceCardPage,
-.citedBranchLabel ~ svg {
+.citedRetrieval .referenceCardScore,
+.citedRetrieval ~ .referenceCardPage {
+  font-size: 11px;
+}
+
+.citedRetrieval ~ .referenceCardPage {
+  white-space: nowrap;
+}
+
+.citedRetrieval ~ svg {
   flex-shrink: 0;
 }
 

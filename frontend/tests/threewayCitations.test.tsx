@@ -74,7 +74,7 @@ it("shows collapsed cards in first-mention order with visible document names and
   const list = screen.getByRole("region", { name: "참조 요약" });
   const cards = within(list).getAllByRole("button");
   expect(cards.map(card => within(card).getByText(/^\d+$/).textContent)).toEqual(["1", "2", "3", "4"]);
-  const branchLabels = ["M · 이미지로 찾은 페이지 근거", "V · 텍스트 벡터 검색", "D · 부품·항목 번호 추가 검색", "I · 그래프 문단·표"];
+  const branchLabels = ["M - 이미지로 찾은 페이지 근거", "V - 텍스트 벡터 검색", "D - 부품·항목 번호 추가 검색", "I - 그래프 문단·표"];
   expect(cards.map(card => within(card).getByText(/^검색 순위 /).textContent))
     .toEqual(["검색 순위 7", "검색 순위 2", "검색 순위 11", "검색 순위 1"]);
   expect(cards.map(card => within(card).getByText(/^p\./).textContent)).toEqual(["p.17", "p.22", "p.14", "p.12"]);
@@ -92,7 +92,7 @@ it("shows collapsed cards in first-mention order with visible document names and
   }
   expect(within(cards[0]).getByText(hardwareDescription)).toBeDefined();
   expect(cards[0].textContent).not.toContain("(B-64483EN/02, 영문)");
-  expect(cards[1].textContent).not.toContain(" - ");
+  expect(cards[1].querySelector("small")).toBeNull();
   for (const card of cards.slice(2)) {
     expect(within(card).getByText(operationDescription)).toBeDefined();
     expect(card.textContent).not.toContain("(B-64484KO/05, 국문)");
@@ -155,8 +155,8 @@ it("matches the three numbered citations to cards and groups the other seventeen
     ["1", "#chunk-5"], ["2", "#chunk-2"], ["3", "#chunk-12"],
   ]);
   fireEvent.click(links[2]);
-  const citedCard = screen.getByRole("button", { name: /V · 텍스트 벡터 검색.*Manual-12.pdf/ }).closest("article")!;
-  expect(within(citedCard).getByText("V").closest("strong")?.textContent).toBe("V · 텍스트 벡터 검색");
+  const citedCard = screen.getByRole("button", { name: /V - 텍스트 벡터 검색.*Manual-12.pdf/ }).closest("article")!;
+  expect(within(citedCard).getByText("V").closest("strong")?.textContent).toBe("V - 텍스트 벡터 검색");
   expect(within(citedCard).getByText("근거 원문 12")).toBeDefined();
   fireEvent.click(within(citedCard).getByRole("button", { name: "참고문서 열기" }));
   expect(openPdf).toHaveBeenCalledWith(expect.objectContaining({
