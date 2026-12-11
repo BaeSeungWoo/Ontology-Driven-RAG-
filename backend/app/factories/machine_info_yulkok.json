@@ -11,14 +11,14 @@
             {"filename": "율곡4(VC630_5AX #C1, VC630_5AX #C2, VC630_5AX #C3) 두산중공업 조작 설명서 VC630 5AX, 212p.pdf", "languages": ["ko"], "manual_type": "operation"}
         ],
         "controller": [
-            {"filename": "B-63942EN_04_31i-A.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63943EN_03_31i-A.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63943EN-1_04_30i-A.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63944EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63944EN-2_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63945EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63950EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63983EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-63942EN_04_31i-A.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL A 사양설명서/Descriptions (B-63942EN/04, 영문)"},
+            {"filename": "B-63943EN_03_31i-A.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL A 결합설명서(HARDWARE) (B-63943EN/03, 영문)"},
+            {"filename": "B-63943EN-1_04_30i-A.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL A 결합설명서(FUNCTION) (B-63943EN-1/04, 영문)"},
+            {"filename": "B-63944EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL A 취급설명서(선반/머시닝센터 공통) (B-63944EN/04, 영문)"},
+            {"filename": "B-63944EN-2_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL A 취급설명서(머시닝센터) (B-63944EN-2/04, 영문)"},
+            {"filename": "B-63945EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL A 보수설명서 (B-63945EN/04, 영문)"},
+            {"filename": "B-63950EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL A 파라미터설명서 (B-63950EN/04, 영문)"},
+            {"filename": "B-63983EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i-A PMC PROGRAMMING MANUAL (B-63983EN/04, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡4(VC630_5AX #C1, VC630_5AX #C2, VC630_5AX #C3) 두산중공업 Electrical Circuit Diagram VC630 5AX, 138p.pdf", "languages": ["en", "ko"]}
@@ -42,14 +42,14 @@
             {"filename": "율곡4(VC630_5AX #C1, VC630_5AX #C2, VC630_5AX #C3) 두산중공업 조작 설명서 VC630 5AX, 212p.pdf", "languages": ["ko"], "manual_type": "operation"}
         ],
         "controller": [
-            {"filename": "B-63942EN_04_31i-A.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63943EN_03_31i-A.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63943EN-1_04_30i-A.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63944EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63944EN-2_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63945EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63950EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63983EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-63942EN_04_31i-A.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL A 사양설명서/Descriptions (B-63942EN/04, 영문)"},
+            {"filename": "B-63943EN_03_31i-A.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL A 결합설명서(HARDWARE) (B-63943EN/03, 영문)"},
+            {"filename": "B-63943EN-1_04_30i-A.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL A 결합설명서(FUNCTION) (B-63943EN-1/04, 영문)"},
+            {"filename": "B-63944EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL A 취급설명서(선반/머시닝센터 공통) (B-63944EN/04, 영문)"},
+            {"filename": "B-63944EN-2_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL A 취급설명서(머시닝센터) (B-63944EN-2/04, 영문)"},
+            {"filename": "B-63945EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL A 보수설명서 (B-63945EN/04, 영문)"},
+            {"filename": "B-63950EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL A 파라미터설명서 (B-63950EN/04, 영문)"},
+            {"filename": "B-63983EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i-A PMC PROGRAMMING MANUAL (B-63983EN/04, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡4(VC630_5AX #C1, VC630_5AX #C2, VC630_5AX #C3) 두산중공업 Electrical Circuit Diagram VC630 5AX, 138p.pdf", "languages": ["en", "ko"]}
@@ -73,14 +73,14 @@
             {"filename": "율곡4(VC630_5AX #C1, VC630_5AX #C2, VC630_5AX #C3) 두산중공업 조작 설명서 VC630 5AX, 212p.pdf", "languages": ["ko"], "manual_type": "operation"}
         ],
         "controller": [
-            {"filename": "B-63942EN_04_31i-A.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63943EN_03_31i-A.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63943EN-1_04_30i-A.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63944EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63944EN-2_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63945EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63950EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63983EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-63942EN_04_31i-A.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL A 사양설명서/Descriptions (B-63942EN/04, 영문)"},
+            {"filename": "B-63943EN_03_31i-A.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL A 결합설명서(HARDWARE) (B-63943EN/03, 영문)"},
+            {"filename": "B-63943EN-1_04_30i-A.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL A 결합설명서(FUNCTION) (B-63943EN-1/04, 영문)"},
+            {"filename": "B-63944EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL A 취급설명서(선반/머시닝센터 공통) (B-63944EN/04, 영문)"},
+            {"filename": "B-63944EN-2_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL A 취급설명서(머시닝센터) (B-63944EN-2/04, 영문)"},
+            {"filename": "B-63945EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL A 보수설명서 (B-63945EN/04, 영문)"},
+            {"filename": "B-63950EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL A 파라미터설명서 (B-63950EN/04, 영문)"},
+            {"filename": "B-63983EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i-A PMC PROGRAMMING MANUAL (B-63983EN/04, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡4(VC630_5AX #C1, VC630_5AX #C2, VC630_5AX #C3) 두산중공업 Electrical Circuit Diagram VC630 5AX, 138p.pdf", "languages": ["en", "ko"]}
@@ -104,14 +104,14 @@
             {"filename": "율곡(MD6700)_EN 두산 취급설명서 MD6700 154p.pdf", "languages": ["ko"], "manual_type": "maintenance"}
         ],
         "controller": [
-            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance"},
-            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter"},
-            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL B 사양설명서/Descriptions (B-64482EN/05, 영문)"},
+            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(HARDWARE) (B-64483EN/02, 영문)"},
+            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(FUNCTION) (B-64483EN-1/05, 영문)"},
+            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(선반/머시닝센터 공통) (B-64484KO/05, 국문)"},
+            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(머시닝센터) (B-64484KO-2/05, 국문)"},
+            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL B 보수설명서 (B-64485KO/01, 국문)"},
+            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL B 파라미터설명서 (B-64490KO/05, 국문)"},
+            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i/35i-B, Power Motion i-A, Series 0i-F PMC PROGRAMMING MANUAL (B-64513EN/03, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡(MD6700)_EN 두산 electrical circuit diagram vm90h31ua05s69 218p.pdf", "languages": ["en", "ko"]}
@@ -149,18 +149,18 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-61392E_03.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-61393E_06.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-61393E-2_02.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-61395E_07.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-61404E_08.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-61410E_03.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-62542EN_01.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-62543EN_02.PDF", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-62543EN-1_01.PDF", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-62545EN_02.PDF", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-62574EN_02.PDF", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-62580EN_01.PDF", "languages": ["en"], "manual_type": "parameter"}
+            {"filename": "B-61392E_03.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 0/00/0-Mate 사양설명서 (B-61392E/03, 영문)"},
+            {"filename": "B-61393E_06.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 0/00/0-Mate 결합설명서(HARDWARE) (B-61393E/06, 영문)"},
+            {"filename": "B-61393E-2_02.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 0/00/0-Mate 결합설명서(FUNCTION) (B-61393E-2/02, 영문)"},
+            {"filename": "B-61395E_07.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 0/00/0-Mate 보수설명서 (B-61395E/07, 영문)"},
+            {"filename": "B-61404E_08.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 0/00/0-Mate 취급설명서(머시닝센터) (B-61404E/08, 영문)"},
+            {"filename": "B-61410E_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 0/00/0-Mate 머시닝센터용 파라미터설명서 (B-61410E/03, 영문)"},
+            {"filename": "B-62542EN_01.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 0-MODEL D 사양설명서 (B-62542EN/01, 영문)"},
+            {"filename": "B-62543EN_02.PDF", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 0-MODEL D 결합설명서(HARDWARE) (B-62543EN/02, 영문)"},
+            {"filename": "B-62543EN-1_01.PDF", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 0-MODEL D 결합설명서(FUNCTION) (B-62543EN-1/01, 영문)"},
+            {"filename": "B-62545EN_02.PDF", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 0-MODEL D 보수설명서 (B-62545EN/02, 영문)"},
+            {"filename": "B-62574EN_02.PDF", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 0-MD/0-GSD 취급설명서 (B-62574EN/02, 영문)"},
+            {"filename": "B-62580EN_01.PDF", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 0-MD/0-GSD 파라미터설명서 (B-62580EN/01, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -176,9 +176,9 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-54815E@05_FANUC 10.100.11.110.12.120 series Maintenance.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-54810E@02_FANUC 10.100.11.110.12.120 series Operator(부록).pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-54810J@02_FANUC 10.100.11.110.12.120 series 취급설명서.pdf", "languages": ["ja"], "manual_type": "operation"}
+            {"filename": "B-54815E@05_FANUC 10.100.11.110.12.120 series Maintenance.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 10/100/11/110/12/120 보수설명서 (B-54815E/05, 영문)"},
+            {"filename": "B-54810E@02_FANUC 10.100.11.110.12.120 series Operator(부록).pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 10/100/11/110/12/120 취급설명서 부록 (B-54810E/02, 영문)"},
+            {"filename": "B-54810J@02_FANUC 10.100.11.110.12.120 series 취급설명서.pdf", "languages": ["ja"], "manual_type": "operation", "description": "FANUC Series 10/100/11/110/12/120 취급설명서 (B-54810J/02, 일문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -200,12 +200,12 @@
             {"filename": "율곡4(VMP8-1P, VMP8-2P, VMP8-6P) 생산 장비 manual YMMCT 20 MILLAC 1000HV 기계 VMP8 1p 2p 6p 2, 134p.pdf", "languages": ["ja"], "manual_type": "machine_manual"}
         ],
         "controller": [
-            {"filename": "B-62073E_04.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-62073E-1_04.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-62075E_04.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-62560E_02.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-62564E_02.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-62564E-1_02.pdf", "languages": ["en"], "manual_type": "operation"}
+            {"filename": "B-62073E_04.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 15-MODEL B 결합설명서(HARDWARE) (B-62073E/04, 영문)"},
+            {"filename": "B-62073E-1_04.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 15-MODEL B 결합설명서(BMI) (B-62073E-1/04, 영문)"},
+            {"filename": "B-62075E_04.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 15-MODEL B 보수설명서 (B-62075E/04, 영문)"},
+            {"filename": "B-62560E_02.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 15-MODEL B 파라미터설명서 (B-62560E/02, 영문)"},
+            {"filename": "B-62564E_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 15-MODEL MB 취급설명서(프로그래밍) (B-62564E/02, 영문)"},
+            {"filename": "B-62564E-1_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 15-MODEL MB 취급설명서(조작) (B-62564E-1/02, 영문)"}
         ],
         "electrical": [
 
@@ -230,9 +230,9 @@
             {"filename": "율곡4(VMP8-6P) 생산 장비 manual YMMCT 20 MILLAC 1000HV 전기 PLC VMP8 1p 2p 6p 4, A3 48p.pdf", "languages": ["en", "ja"], "manual_type": "operation"}
         ],
         "controller": [
-            {"filename": "B-61215@01_FANUC Series 15 보수설명서.pdf", "languages": ["ja"], "manual_type": "maintenance"},
-            {"filename": "B-61213@02_FANUC SERIES 15.150 결합설명서.pdf", "languages": ["ja"], "manual_type": "connection"},
-            {"filename": "B-61220@04_FANUC SERIES 15.150 취급설명서 부록 (파라메타).pdf", "languages": ["ja"], "manual_type": "parameter"}
+            {"filename": "B-61215@01_FANUC Series 15 보수설명서.pdf", "languages": ["ja"], "manual_type": "maintenance", "description": "FANUC Series 15 보수설명서 (B-61215/01, 일문)"},
+            {"filename": "B-61213@02_FANUC SERIES 15.150 결합설명서.pdf", "languages": ["ja"], "manual_type": "connection", "description": "FANUC Series 15/150 결합설명서 (B-61213/02, 일문)"},
+            {"filename": "B-61220@04_FANUC SERIES 15.150 취급설명서 부록 (파라메타).pdf", "languages": ["ja"], "manual_type": "parameter", "description": "FANUC Series 15/150 취급설명서 부록(파라미터) (B-61220/04, 일문)"}
         ],
         "electrical": [
             {"filename": "율곡4(VMP8-6P) 생산 장비 manual YMMCT 20 MILLAC 1000HV 전기 PLC VMP8 1p 2p 6p 2, A3 62P.pdf", "languages": ["en", "ja"]},
@@ -258,12 +258,12 @@
             {"filename": "율곡4(VMP8-1P, VMP8-2P, VMP8-6P) 생산 장비 manual YMMCT 20 MILLAC 1000HV 기계 VMP8 1p 2p 6p 2, 134p.pdf", "languages": ["ja"], "manual_type": "machine_manual"}
         ],
         "controller": [
-            {"filename": "B-62073E_04.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-62073E-1_04.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-62075E_04.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-62560E_02.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-62564E_02.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-62564E-1_02.pdf", "languages": ["en"], "manual_type": "operation"}
+            {"filename": "B-62073E_04.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 15-MODEL B 결합설명서(HARDWARE) (B-62073E/04, 영문)"},
+            {"filename": "B-62073E-1_04.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 15-MODEL B 결합설명서(BMI) (B-62073E-1/04, 영문)"},
+            {"filename": "B-62075E_04.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 15-MODEL B 보수설명서 (B-62075E/04, 영문)"},
+            {"filename": "B-62560E_02.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 15-MODEL B 파라미터설명서 (B-62560E/02, 영문)"},
+            {"filename": "B-62564E_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 15-MODEL MB 취급설명서(프로그래밍) (B-62564E/02, 영문)"},
+            {"filename": "B-62564E-1_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 15-MODEL MB 취급설명서(조작) (B-62564E-1/02, 영문)"}
         ],
         "electrical": [
 
@@ -292,11 +292,11 @@
             {"filename": "율곡4(MILLAC-1000HV) 생산 장비 manual YMMCT 20 MILLAC 1000HV 전기 PLC 전기보수 설명서, 52p.pdf", "languages": ["ja"], "manual_type": "maintenance"}
         ],
         "controller": [
-            {"filename": "B-62753EN_01.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-62753EN-1_01.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-62755EN_01.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-62760EN_01.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-62764EN_01.pdf", "languages": ["en"], "manual_type": "operation"}
+            {"filename": "B-62753EN_01.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16/18-MODEL C 결합설명서(HARDWARE) (B-62753EN/01, 영문)"},
+            {"filename": "B-62753EN-1_01.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16/18-MODEL C 결합설명서(FUNCTION) (B-62753EN-1/01, 영문)"},
+            {"filename": "B-62755EN_01.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16/18-MODEL C 보수설명서 (B-62755EN/01, 영문)"},
+            {"filename": "B-62760EN_01.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 16/18-MODEL C 파라미터설명서 (B-62760EN/01, 영문)"},
+            {"filename": "B-62764EN_01.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16/18-MODEL MC 취급설명서(머시닝센터) (B-62764EN/01, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡4(MILLAC-1000HV) 생산 장비 manual YMMCT 20 MILLAC 1000HV 전기 PLC 3, 108p.pdf", "languages": ["en", "ja"]},
@@ -318,12 +318,12 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-62702EN_03.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-62703EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-62703EN-1_02.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-62704EN_03.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-62705EN_03.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-62710EN_03.pdf", "languages": ["en"], "manual_type": "parameter"}
+            {"filename": "B-62702EN_03.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 21-MODEL B 사양설명서 (B-62702EN/03, 영문)"},
+            {"filename": "B-62703EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 21-MODEL B 결합설명서(HARDWARE) (B-62703EN/03, 영문)"},
+            {"filename": "B-62703EN-1_02.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 21-MODEL B 결합설명서(FUNCTION) (B-62703EN-1/02, 영문)"},
+            {"filename": "B-62704EN_03.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 21-MODEL MB 취급설명서(머시닝센터) (B-62704EN/03, 영문)"},
+            {"filename": "B-62705EN_03.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 21-MODEL B 보수설명서 (B-62705EN/03, 영문)"},
+            {"filename": "B-62710EN_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 21-MODEL B 파라미터설명서 (B-62710EN/03, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -339,12 +339,12 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-62702EN_03.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-62703EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-62703EN-1_02.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-62704EN_03.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-62705EN_03.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-62710EN_03.pdf", "languages": ["en"], "manual_type": "parameter"}
+            {"filename": "B-62702EN_03.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 21-MODEL B 사양설명서 (B-62702EN/03, 영문)"},
+            {"filename": "B-62703EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 21-MODEL B 결합설명서(HARDWARE) (B-62703EN/03, 영문)"},
+            {"filename": "B-62703EN-1_02.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 21-MODEL B 결합설명서(FUNCTION) (B-62703EN-1/02, 영문)"},
+            {"filename": "B-62704EN_03.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 21-MODEL MB 취급설명서(머시닝센터) (B-62704EN/03, 영문)"},
+            {"filename": "B-62705EN_03.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 21-MODEL B 보수설명서 (B-62705EN/03, 영문)"},
+            {"filename": "B-62710EN_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 21-MODEL B 파라미터설명서 (B-62710EN/03, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -360,12 +360,12 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-62702EN_03.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-62703EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-62703EN-1_02.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-62704EN_03.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-62705EN_03.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-62710EN_03.pdf", "languages": ["en"], "manual_type": "parameter"}
+            {"filename": "B-62702EN_03.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 21-MODEL B 사양설명서 (B-62702EN/03, 영문)"},
+            {"filename": "B-62703EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 21-MODEL B 결합설명서(HARDWARE) (B-62703EN/03, 영문)"},
+            {"filename": "B-62703EN-1_02.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 21-MODEL B 결합설명서(FUNCTION) (B-62703EN-1/02, 영문)"},
+            {"filename": "B-62704EN_03.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 21-MODEL MB 취급설명서(머시닝센터) (B-62704EN/03, 영문)"},
+            {"filename": "B-62705EN_03.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 21-MODEL B 보수설명서 (B-62705EN/03, 영문)"},
+            {"filename": "B-62710EN_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 21-MODEL B 파라미터설명서 (B-62710EN/03, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -381,12 +381,12 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-62702EN_03.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-62703EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-62703EN-1_02.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-62704EN_03.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-62705EN_03.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-62710EN_03.pdf", "languages": ["en"], "manual_type": "parameter"}
+            {"filename": "B-62702EN_03.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 21-MODEL B 사양설명서 (B-62702EN/03, 영문)"},
+            {"filename": "B-62703EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 21-MODEL B 결합설명서(HARDWARE) (B-62703EN/03, 영문)"},
+            {"filename": "B-62703EN-1_02.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 21-MODEL B 결합설명서(FUNCTION) (B-62703EN-1/02, 영문)"},
+            {"filename": "B-62704EN_03.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 21-MODEL MB 취급설명서(머시닝센터) (B-62704EN/03, 영문)"},
+            {"filename": "B-62705EN_03.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 21-MODEL B 보수설명서 (B-62705EN/03, 영문)"},
+            {"filename": "B-62710EN_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 21-MODEL B 파라미터설명서 (B-62710EN/03, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -402,20 +402,20 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-63002EN_02.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63003EN_04.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63003EN-1_02.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63005EN_02.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63084EN_02.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63090EN_02.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63094EN_02.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63604EN_01.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63610EN_01.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63614EN_01.pdf", "languages": ["en"], "manual_type": "operation"}
+            {"filename": "B-63002EN_02.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 16i/18i/21i-MODEL A 사양설명서/Descriptions (B-63002EN/02, 영문)"},
+            {"filename": "B-63003EN_04.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16i/18i/21i-MODEL A 결합설명서(HARDWARE) (B-63003EN/04, 영문)"},
+            {"filename": "B-63003EN-1_02.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16i/18i/21i-MODEL A 결합설명서(FUNCTION) (B-63003EN-1/02, 영문)"},
+            {"filename": "B-63005EN_02.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16i/18i-MODEL A 보수설명서 (B-63005EN/02, 영문)"},
+            {"filename": "B-63084EN_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 21i-MODEL TA 취급설명서(선반) (B-63084EN/02, 영문)"},
+            {"filename": "B-63090EN_02.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 21i-MODEL A 파라미터설명서 (B-63090EN/02, 영문)"},
+            {"filename": "B-63094EN_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 21i-MODEL MA 취급설명서(머시닝센터) (B-63094EN/02, 영문)"},
+            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 16i/18i/21i-MODEL B 사양설명서/Descriptions (B-63522EN/02, 영문)"},
+            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(HARDWARE) (B-63523EN/03, 영문)"},
+            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(FUNCTION) (B-63523EN-1/03, 영문)"},
+            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16i/18i-MODEL B 보수설명서 (B-63525EN/02, 영문)"},
+            {"filename": "B-63604EN_01.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 21i-MODEL TB 취급설명서(선반) (B-63604EN/01, 영문)"},
+            {"filename": "B-63610EN_01.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 21i-MODEL B 파라미터설명서 (B-63610EN/01, 영문)"},
+            {"filename": "B-63614EN_01.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 21i-MODEL MB 취급설명서(머시닝센터) (B-63614EN/01, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -431,12 +431,12 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63534EN_02.pdf", "languages": ["en"], "manual_type": "operation"}
+            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 16i/18i/21i-MODEL B 사양설명서/Descriptions (B-63522EN/02, 영문)"},
+            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(HARDWARE) (B-63523EN/03, 영문)"},
+            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(FUNCTION) (B-63523EN-1/03, 영문)"},
+            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16i/18i-MODEL B 보수설명서 (B-63525EN/02, 영문)"},
+            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 16i/18i-MODEL B 파라미터설명서 (B-63530EN/03, 영문)"},
+            {"filename": "B-63534EN_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL MB 취급설명서(머시닝센터) (B-63534EN/02, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡4(KT MODU LINE #1, KT MODU LINE #3) K&T 1,3호기 MODULINE MACHINE 전기 PLC 도면, 830p.pdf", "languages": ["en"]}
@@ -457,12 +457,12 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63534EN_02.pdf", "languages": ["en"], "manual_type": "operation"}
+            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 16i/18i/21i-MODEL B 사양설명서/Descriptions (B-63522EN/02, 영문)"},
+            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(HARDWARE) (B-63523EN/03, 영문)"},
+            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(FUNCTION) (B-63523EN-1/03, 영문)"},
+            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16i/18i-MODEL B 보수설명서 (B-63525EN/02, 영문)"},
+            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 16i/18i-MODEL B 파라미터설명서 (B-63530EN/03, 영문)"},
+            {"filename": "B-63534EN_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL MB 취급설명서(머시닝센터) (B-63534EN/02, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡4(KT MODU LINE #1, KT MODU LINE #3) K&T 1,3호기 MODULINE MACHINE 전기 PLC 도면, 830p.pdf", "languages": ["en"]}
@@ -483,20 +483,20 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-63002EN_02.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63003EN_04.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63003EN-1_02.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63004EN_02.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63005EN_02.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63010EN_02.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63014EN_02.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63524EN_01.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63534EN_02.pdf", "languages": ["en"], "manual_type": "operation"}
+            {"filename": "B-63002EN_02.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 16i/18i/21i-MODEL A 사양설명서/Descriptions (B-63002EN/02, 영문)"},
+            {"filename": "B-63003EN_04.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16i/18i/21i-MODEL A 결합설명서(HARDWARE) (B-63003EN/04, 영문)"},
+            {"filename": "B-63003EN-1_02.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16i/18i/21i-MODEL A 결합설명서(FUNCTION) (B-63003EN-1/02, 영문)"},
+            {"filename": "B-63004EN_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL TA 취급설명서(선반) (B-63004EN/02, 영문)"},
+            {"filename": "B-63005EN_02.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16i/18i-MODEL A 보수설명서 (B-63005EN/02, 영문)"},
+            {"filename": "B-63010EN_02.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 16i/18i-MODEL A 파라미터설명서 (B-63010EN/02, 영문)"},
+            {"filename": "B-63014EN_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL MA 취급설명서(머시닝센터) (B-63014EN/02, 영문)"},
+            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 16i/18i/21i-MODEL B 사양설명서/Descriptions (B-63522EN/02, 영문)"},
+            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(HARDWARE) (B-63523EN/03, 영문)"},
+            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(FUNCTION) (B-63523EN-1/03, 영문)"},
+            {"filename": "B-63524EN_01.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL TB 취급설명서(선반) (B-63524EN/01, 영문)"},
+            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16i/18i-MODEL B 보수설명서 (B-63525EN/02, 영문)"},
+            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 16i/18i-MODEL B 파라미터설명서 (B-63530EN/03, 영문)"},
+            {"filename": "B-63534EN_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL MB 취급설명서(머시닝센터) (B-63534EN/02, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -512,20 +512,20 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-63002EN_02.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63003EN_04.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63003EN-1_02.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63004EN_02.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63005EN_02.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63010EN_02.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63014EN_02.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63524EN_01.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63534EN_02.pdf", "languages": ["en"], "manual_type": "operation"}
+            {"filename": "B-63002EN_02.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 16i/18i/21i-MODEL A 사양설명서/Descriptions (B-63002EN/02, 영문)"},
+            {"filename": "B-63003EN_04.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16i/18i/21i-MODEL A 결합설명서(HARDWARE) (B-63003EN/04, 영문)"},
+            {"filename": "B-63003EN-1_02.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16i/18i/21i-MODEL A 결합설명서(FUNCTION) (B-63003EN-1/02, 영문)"},
+            {"filename": "B-63004EN_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL TA 취급설명서(선반) (B-63004EN/02, 영문)"},
+            {"filename": "B-63005EN_02.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16i/18i-MODEL A 보수설명서 (B-63005EN/02, 영문)"},
+            {"filename": "B-63010EN_02.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 16i/18i-MODEL A 파라미터설명서 (B-63010EN/02, 영문)"},
+            {"filename": "B-63014EN_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL MA 취급설명서(머시닝센터) (B-63014EN/02, 영문)"},
+            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 16i/18i/21i-MODEL B 사양설명서/Descriptions (B-63522EN/02, 영문)"},
+            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(HARDWARE) (B-63523EN/03, 영문)"},
+            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(FUNCTION) (B-63523EN-1/03, 영문)"},
+            {"filename": "B-63524EN_01.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL TB 취급설명서(선반) (B-63524EN/01, 영문)"},
+            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16i/18i-MODEL B 보수설명서 (B-63525EN/02, 영문)"},
+            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 16i/18i-MODEL B 파라미터설명서 (B-63530EN/03, 영문)"},
+            {"filename": "B-63534EN_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL MB 취급설명서(머시닝센터) (B-63534EN/02, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -541,12 +541,12 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63534EN_02.pdf", "languages": ["en"], "manual_type": "operation"}
+            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 16i/18i/21i-MODEL B 사양설명서/Descriptions (B-63522EN/02, 영문)"},
+            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(HARDWARE) (B-63523EN/03, 영문)"},
+            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(FUNCTION) (B-63523EN-1/03, 영문)"},
+            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16i/18i-MODEL B 보수설명서 (B-63525EN/02, 영문)"},
+            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 16i/18i-MODEL B 파라미터설명서 (B-63530EN/03, 영문)"},
+            {"filename": "B-63534EN_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL MB 취급설명서(머시닝센터) (B-63534EN/02, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -562,12 +562,12 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63534EN_02.pdf", "languages": ["en"], "manual_type": "operation"}
+            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 16i/18i/21i-MODEL B 사양설명서/Descriptions (B-63522EN/02, 영문)"},
+            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(HARDWARE) (B-63523EN/03, 영문)"},
+            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(FUNCTION) (B-63523EN-1/03, 영문)"},
+            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16i/18i-MODEL B 보수설명서 (B-63525EN/02, 영문)"},
+            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 16i/18i-MODEL B 파라미터설명서 (B-63530EN/03, 영문)"},
+            {"filename": "B-63534EN_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL MB 취급설명서(머시닝센터) (B-63534EN/02, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡4(KT MODU LINE #2) K&T 2호기 MODULINE MACHINE 전기 PLC, 534p.pdf", "languages": ["en", "ko"]}
@@ -590,12 +590,12 @@
             {"filename": "율곡4(MP2150) CONTROL TECHNIQUES KT공용 user guide Mentor MP 298p.pdf", "languages": ["en"], "manual_type": "operation"}
         ],
         "controller": [
-            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63524EN_01.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter"}
+            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 16i/18i/21i-MODEL B 사양설명서/Descriptions (B-63522EN/02, 영문)"},
+            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(HARDWARE) (B-63523EN/03, 영문)"},
+            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(FUNCTION) (B-63523EN-1/03, 영문)"},
+            {"filename": "B-63524EN_01.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL TB 취급설명서(선반) (B-63524EN/01, 영문)"},
+            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16i/18i-MODEL B 보수설명서 (B-63525EN/02, 영문)"},
+            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 16i/18i-MODEL B 파라미터설명서 (B-63530EN/03, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -611,12 +611,12 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63524EN_01.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter"}
+            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 16i/18i/21i-MODEL B 사양설명서/Descriptions (B-63522EN/02, 영문)"},
+            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(HARDWARE) (B-63523EN/03, 영문)"},
+            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(FUNCTION) (B-63523EN-1/03, 영문)"},
+            {"filename": "B-63524EN_01.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL TB 취급설명서(선반) (B-63524EN/01, 영문)"},
+            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16i/18i-MODEL B 보수설명서 (B-63525EN/02, 영문)"},
+            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 16i/18i-MODEL B 파라미터설명서 (B-63530EN/03, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -632,12 +632,12 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63524EN_01.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter"}
+            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 16i/18i/21i-MODEL B 사양설명서/Descriptions (B-63522EN/02, 영문)"},
+            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(HARDWARE) (B-63523EN/03, 영문)"},
+            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(FUNCTION) (B-63523EN-1/03, 영문)"},
+            {"filename": "B-63524EN_01.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL TB 취급설명서(선반) (B-63524EN/01, 영문)"},
+            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16i/18i-MODEL B 보수설명서 (B-63525EN/02, 영문)"},
+            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 16i/18i-MODEL B 파라미터설명서 (B-63530EN/03, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -653,13 +653,13 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63524EN_01.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63534EN_02.pdf", "languages": ["en"], "manual_type": "operation"}
+            {"filename": "B-63522EN_02.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 16i/18i/21i-MODEL B 사양설명서/Descriptions (B-63522EN/02, 영문)"},
+            {"filename": "B-63523EN_03.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(HARDWARE) (B-63523EN/03, 영문)"},
+            {"filename": "B-63523EN-1_03.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 16i/18i/21i-MODEL B 결합설명서(FUNCTION) (B-63523EN-1/03, 영문)"},
+            {"filename": "B-63524EN_01.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL TB 취급설명서(선반) (B-63524EN/01, 영문)"},
+            {"filename": "B-63525EN_02.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 16i/18i-MODEL B 보수설명서 (B-63525EN/02, 영문)"},
+            {"filename": "B-63530EN_03.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 16i/18i-MODEL B 파라미터설명서 (B-63530EN/03, 영문)"},
+            {"filename": "B-63534EN_02.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 16i/18i-MODEL MB 취급설명서(머시닝센터) (B-63534EN/02, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -675,14 +675,14 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-64302EN_01_0i-D.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-64303EN_03_0i-D.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-64303EN-1_02_0i-D.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-64304KO_03.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64304KO-2_03.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64305KO_04.PDF", "languages": ["ko"], "manual_type": "maintenance"},
-            {"filename": "B-64310KO_03.PDF", "languages": ["ko"], "manual_type": "parameter"},
-            {"filename": "B-64393EN_02_0i-D.pdf", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-64302EN_01_0i-D.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 0i-MODEL D 사양설명서 (B-64302EN/01, 영문)"},
+            {"filename": "B-64303EN_03_0i-D.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 0i-MODEL D 결합설명서(HARDWARE) (B-64303EN/03, 영문)"},
+            {"filename": "B-64303EN-1_02_0i-D.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 0i-MODEL D 결합설명서(FUNCTION) (B-64303EN-1/02, 영문)"},
+            {"filename": "B-64304KO_03.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 0i-MODEL D 취급설명서(선반/머시닝센터 공통) (B-64304KO/03, 국문)"},
+            {"filename": "B-64304KO-2_03.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 0i-MODEL D 취급설명서(머시닝센터) (B-64304KO-2/03, 국문)"},
+            {"filename": "B-64305KO_04.PDF", "languages": ["ko"], "manual_type": "maintenance", "description": "FANUC Series 0i-MODEL D 보수설명서 (B-64305KO/04, 국문)"},
+            {"filename": "B-64310KO_03.PDF", "languages": ["ko"], "manual_type": "parameter", "description": "FANUC Series 0i-MODEL D 파라미터설명서 (B-64310KO/03, 국문)"},
+            {"filename": "B-64393EN_02_0i-D.pdf", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 0i-D PMC PROGRAMMING MANUAL (B-64393EN/02, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -698,14 +698,14 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-64602EN_01_0i-F_Descriptions.PDF", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-64603EN_01_0i-F_Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-64603EN-1_01_0i-F_Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-64604KO_01.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64604KO-1_01.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64605KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance"},
-            {"filename": "B-64610KO_01.PDF", "languages": ["ko"], "manual_type": "parameter"},
-            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-64602EN_01_0i-F_Descriptions.PDF", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 0i-MODEL F 사양설명서/DESCRIPTIONS (B-64602EN/01, 영문)"},
+            {"filename": "B-64603EN_01_0i-F_Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 0i-MODEL F 결합설명서(HARDWARE) (B-64603EN/01, 영문)"},
+            {"filename": "B-64603EN-1_01_0i-F_Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 0i-MODEL F 결합설명서(FUNCTION) (B-64603EN-1/01, 영문)"},
+            {"filename": "B-64604KO_01.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 0i-MODEL F 취급설명서(선반/머시닝센터 공통) (B-64604KO/01, 국문)"},
+            {"filename": "B-64604KO-1_01.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 0i-MODEL F 취급설명서(선반) (B-64604KO-1/01, 국문)"},
+            {"filename": "B-64605KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance", "description": "FANUC Series 0i-MODEL F 보수설명서 (B-64605KO/01, 국문)"},
+            {"filename": "B-64610KO_01.PDF", "languages": ["ko"], "manual_type": "parameter", "description": "FANUC Series 0i-MODEL F 파라미터설명서 (B-64610KO/01, 국문)"},
+            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i/35i-B, Power Motion i-A, Series 0i-F PMC PROGRAMMING MANUAL (B-64513EN/03, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -721,20 +721,20 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-63942EN_04_31i-A.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63943EN_03_31i-A.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63943EN-1_04_30i-A.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63944EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63944EN-2_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63945EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63950EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance"},
-            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter"}
+            {"filename": "B-63942EN_04_31i-A.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL A 사양설명서/Descriptions (B-63942EN/04, 영문)"},
+            {"filename": "B-63943EN_03_31i-A.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL A 결합설명서(HARDWARE) (B-63943EN/03, 영문)"},
+            {"filename": "B-63943EN-1_04_30i-A.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL A 결합설명서(FUNCTION) (B-63943EN-1/04, 영문)"},
+            {"filename": "B-63944EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL A 취급설명서(선반/머시닝센터 공통) (B-63944EN/04, 영문)"},
+            {"filename": "B-63944EN-2_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL A 취급설명서(머시닝센터) (B-63944EN-2/04, 영문)"},
+            {"filename": "B-63945EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL A 보수설명서 (B-63945EN/04, 영문)"},
+            {"filename": "B-63950EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL A 파라미터설명서 (B-63950EN/04, 영문)"},
+            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL B 사양설명서/Descriptions (B-64482EN/05, 영문)"},
+            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(HARDWARE) (B-64483EN/02, 영문)"},
+            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(FUNCTION) (B-64483EN-1/05, 영문)"},
+            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(선반/머시닝센터 공통) (B-64484KO/05, 국문)"},
+            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(머시닝센터) (B-64484KO-2/05, 국문)"},
+            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL B 보수설명서 (B-64485KO/01, 국문)"},
+            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL B 파라미터설명서 (B-64490KO/05, 국문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -753,14 +753,14 @@
             {"filename": "율곡(MD6700)_EN 두산 취급설명서 MD6700 154p.pdf", "languages": ["ko"], "manual_type": "maintenance"}
         ],
         "controller": [
-            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance"},
-            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter"},
-            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL B 사양설명서/Descriptions (B-64482EN/05, 영문)"},
+            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(HARDWARE) (B-64483EN/02, 영문)"},
+            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(FUNCTION) (B-64483EN-1/05, 영문)"},
+            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(선반/머시닝센터 공통) (B-64484KO/05, 국문)"},
+            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(머시닝센터) (B-64484KO-2/05, 국문)"},
+            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL B 보수설명서 (B-64485KO/01, 국문)"},
+            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL B 파라미터설명서 (B-64490KO/05, 국문)"},
+            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i/35i-B, Power Motion i-A, Series 0i-F PMC PROGRAMMING MANUAL (B-64513EN/03, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡(MD6700)_EN 두산 electrical circuit diagram vm90h31ua05s69 218p.pdf", "languages": ["en", "ko"]}
@@ -783,14 +783,14 @@
             {"filename": "율곡(MD6700)_EN 두산 취급설명서 MD6700 154p.pdf", "languages": ["ko"], "manual_type": "maintenance"}
         ],
         "controller": [
-            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance"},
-            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter"},
-            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL B 사양설명서/Descriptions (B-64482EN/05, 영문)"},
+            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(HARDWARE) (B-64483EN/02, 영문)"},
+            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(FUNCTION) (B-64483EN-1/05, 영문)"},
+            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(선반/머시닝센터 공통) (B-64484KO/05, 국문)"},
+            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(머시닝센터) (B-64484KO-2/05, 국문)"},
+            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL B 보수설명서 (B-64485KO/01, 국문)"},
+            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL B 파라미터설명서 (B-64490KO/05, 국문)"},
+            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i/35i-B, Power Motion i-A, Series 0i-F PMC PROGRAMMING MANUAL (B-64513EN/03, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡(MD6700)_EN 두산 electrical circuit diagram vm90h31ua05s69 218p.pdf", "languages": ["en", "ko"]}
@@ -813,14 +813,14 @@
             {"filename": "율곡(MD6700)_EN 두산 취급설명서 MD6700 154p.pdf", "languages": ["ko"], "manual_type": "maintenance"}
         ],
         "controller": [
-            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance"},
-            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter"},
-            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL B 사양설명서/Descriptions (B-64482EN/05, 영문)"},
+            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(HARDWARE) (B-64483EN/02, 영문)"},
+            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(FUNCTION) (B-64483EN-1/05, 영문)"},
+            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(선반/머시닝센터 공통) (B-64484KO/05, 국문)"},
+            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(머시닝센터) (B-64484KO-2/05, 국문)"},
+            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL B 보수설명서 (B-64485KO/01, 국문)"},
+            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL B 파라미터설명서 (B-64490KO/05, 국문)"},
+            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i/35i-B, Power Motion i-A, Series 0i-F PMC PROGRAMMING MANUAL (B-64513EN/03, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡(MD6700)_EN 두산 electrical circuit diagram vm90h31ua05s69 218p.pdf", "languages": ["en", "ko"]}
@@ -843,14 +843,14 @@
             {"filename": "율곡(MD6700)_EN 두산 취급설명서 MD6700 154p.pdf", "languages": ["ko"], "manual_type": "maintenance"}
         ],
         "controller": [
-            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance"},
-            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter"},
-            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL B 사양설명서/Descriptions (B-64482EN/05, 영문)"},
+            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(HARDWARE) (B-64483EN/02, 영문)"},
+            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(FUNCTION) (B-64483EN-1/05, 영문)"},
+            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(선반/머시닝센터 공통) (B-64484KO/05, 국문)"},
+            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(머시닝센터) (B-64484KO-2/05, 국문)"},
+            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL B 보수설명서 (B-64485KO/01, 국문)"},
+            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL B 파라미터설명서 (B-64490KO/05, 국문)"},
+            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i/35i-B, Power Motion i-A, Series 0i-F PMC PROGRAMMING MANUAL (B-64513EN/03, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡(MD6700)_EN 두산 electrical circuit diagram vm90h31ua05s69 218p.pdf", "languages": ["en", "ko"]}
@@ -873,14 +873,14 @@
             {"filename": "율곡(MD6700)_EN 두산 취급설명서 MD6700 154p.pdf", "languages": ["ko"], "manual_type": "maintenance"}
         ],
         "controller": [
-            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance"},
-            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter"},
-            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL B 사양설명서/Descriptions (B-64482EN/05, 영문)"},
+            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(HARDWARE) (B-64483EN/02, 영문)"},
+            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(FUNCTION) (B-64483EN-1/05, 영문)"},
+            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(선반/머시닝센터 공통) (B-64484KO/05, 국문)"},
+            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(머시닝센터) (B-64484KO-2/05, 국문)"},
+            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL B 보수설명서 (B-64485KO/01, 국문)"},
+            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL B 파라미터설명서 (B-64490KO/05, 국문)"},
+            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i/35i-B, Power Motion i-A, Series 0i-F PMC PROGRAMMING MANUAL (B-64513EN/03, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡(MD6700)_EN 두산 electrical circuit diagram vm90h31ua05s69 218p.pdf", "languages": ["en", "ko"]}
@@ -903,14 +903,14 @@
             {"filename": "율곡(MD6700)_EN 두산 취급설명서 MD6700 154p.pdf", "languages": ["ko"], "manual_type": "maintenance"}
         ],
         "controller": [
-            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance"},
-            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter"},
-            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL B 사양설명서/Descriptions (B-64482EN/05, 영문)"},
+            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(HARDWARE) (B-64483EN/02, 영문)"},
+            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(FUNCTION) (B-64483EN-1/05, 영문)"},
+            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(선반/머시닝센터 공통) (B-64484KO/05, 국문)"},
+            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(머시닝센터) (B-64484KO-2/05, 국문)"},
+            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL B 보수설명서 (B-64485KO/01, 국문)"},
+            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL B 파라미터설명서 (B-64490KO/05, 국문)"},
+            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i/35i-B, Power Motion i-A, Series 0i-F PMC PROGRAMMING MANUAL (B-64513EN/03, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡(MD6700)_EN 두산 electrical circuit diagram vm90h31ua05s69 218p.pdf", "languages": ["en", "ko"]}
@@ -945,14 +945,14 @@
             {"filename": "율곡5(HU80A-5X) EBA KOHYO INSTRUCTION MANUAL PALLET POOL RPP80 8TEL, 31p.pdf", "languages": ["en", "ja"], "manual_type": "operation"}
         ],
         "controller": [
-            {"filename": "B-63942EN_04_31i-A.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-63943EN_03_31i-A.pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-63943EN-1_04_30i-A.pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-63944EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63944EN-2_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation"},
-            {"filename": "B-63945EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "maintenance"},
-            {"filename": "B-63950EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "parameter"},
-            {"filename": "B-63983EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-63942EN_04_31i-A.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL A 사양설명서/Descriptions (B-63942EN/04, 영문)"},
+            {"filename": "B-63943EN_03_31i-A.pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL A 결합설명서(HARDWARE) (B-63943EN/03, 영문)"},
+            {"filename": "B-63943EN-1_04_30i-A.pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL A 결합설명서(FUNCTION) (B-63943EN-1/04, 영문)"},
+            {"filename": "B-63944EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL A 취급설명서(선반/머시닝센터 공통) (B-63944EN/04, 영문)"},
+            {"filename": "B-63944EN-2_04_30i-A.pdf", "languages": ["en"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL A 취급설명서(머시닝센터) (B-63944EN-2/04, 영문)"},
+            {"filename": "B-63945EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL A 보수설명서 (B-63945EN/04, 영문)"},
+            {"filename": "B-63950EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL A 파라미터설명서 (B-63950EN/04, 영문)"},
+            {"filename": "B-63983EN_04_30i-A.pdf", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i-A PMC PROGRAMMING MANUAL (B-63983EN/04, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡5(HU80A-5X) 에바공업 첨부도면일람표 , 21p.pdf", "languages": ["ja"]},
@@ -974,14 +974,14 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance"},
-            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter"},
-            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL B 사양설명서/Descriptions (B-64482EN/05, 영문)"},
+            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(HARDWARE) (B-64483EN/02, 영문)"},
+            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(FUNCTION) (B-64483EN-1/05, 영문)"},
+            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(선반/머시닝센터 공통) (B-64484KO/05, 국문)"},
+            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(머시닝센터) (B-64484KO-2/05, 국문)"},
+            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL B 보수설명서 (B-64485KO/01, 국문)"},
+            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL B 파라미터설명서 (B-64490KO/05, 국문)"},
+            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i/35i-B, Power Motion i-A, Series 0i-F PMC PROGRAMMING MANUAL (B-64513EN/03, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -997,14 +997,14 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance"},
-            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter"},
-            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL B 사양설명서/Descriptions (B-64482EN/05, 영문)"},
+            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(HARDWARE) (B-64483EN/02, 영문)"},
+            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(FUNCTION) (B-64483EN-1/05, 영문)"},
+            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(선반/머시닝센터 공통) (B-64484KO/05, 국문)"},
+            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(머시닝센터) (B-64484KO-2/05, 국문)"},
+            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL B 보수설명서 (B-64485KO/01, 국문)"},
+            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL B 파라미터설명서 (B-64490KO/05, 국문)"},
+            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i/35i-B, Power Motion i-A, Series 0i-F PMC PROGRAMMING MANUAL (B-64513EN/03, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -1020,14 +1020,14 @@
     "document": {
         "manual": [],
         "controller": [
-            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification"},
-            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection"},
-            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection"},
-            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance"},
-            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter"},
-            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming"}
+            {"filename": "B-64482EN_05_FS30i31i32i-B Descriptions.pdf", "languages": ["en"], "manual_type": "specification", "description": "FANUC Series 30i/31i/32i-MODEL B 사양설명서/Descriptions (B-64482EN/05, 영문)"},
+            {"filename": "B-64483EN_02_FS30i31i32i-B Connection(Hardware).pdf", "languages": ["en"], "manual_type": "hardware_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(HARDWARE) (B-64483EN/02, 영문)"},
+            {"filename": "B-64483EN-1_05_FS30i31i32i-B Connection(Function).pdf", "languages": ["en"], "manual_type": "function_connection", "description": "FANUC Series 30i/31i/32i-MODEL B 결합설명서(FUNCTION) (B-64483EN-1/05, 영문)"},
+            {"filename": "B-64484KO_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(선반/머시닝센터 공통) (B-64484KO/05, 국문)"},
+            {"filename": "B-64484KO-2_05.PDF", "languages": ["ko"], "manual_type": "operation", "description": "FANUC Series 30i/31i/32i-MODEL B 취급설명서(머시닝센터) (B-64484KO-2/05, 국문)"},
+            {"filename": "B-64485KO_01.PDF", "languages": ["ko"], "manual_type": "maintenance", "description": "FANUC Series 30i/31i/32i-MODEL B 보수설명서 (B-64485KO/01, 국문)"},
+            {"filename": "B-64490KO_05.PDF", "languages": ["ko"], "manual_type": "parameter", "description": "FANUC Series 30i/31i/32i-MODEL B 파라미터설명서 (B-64490KO/05, 국문)"},
+            {"filename": "B-64513EN_03_PMC_Programming.PDF", "languages": ["en"], "manual_type": "pmc_programming", "description": "FANUC Series 30i/31i/32i/35i-B, Power Motion i-A, Series 0i-F PMC PROGRAMMING MANUAL (B-64513EN/03, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -1046,7 +1046,7 @@
             {"filename": "율곡4(H5-1000 #1, H5-1000 #2) CINCINNATI LAMB H5 1000XT (#605) 553p.pdf", "languages": ["en"]}
         ],
         "controller": [
-            {"filename": "율곡5(H5-1000 #1, H5-1000 #2, ECOSPEED FHT 1010, ZS-500 #1, ZS-500 #2, ZS-500 #3) Programming Instruction Advanced Siemens 840D A800137 , 666p.pdf", "languages": ["en"], "manual_type": "programming"}
+            {"filename": "율곡5(H5-1000 #1, H5-1000 #2, ECOSPEED FHT 1010, ZS-500 #1, ZS-500 #2, ZS-500 #3) Programming Instruction Advanced Siemens 840D A800137 , 666p.pdf", "languages": ["en"], "manual_type": "programming", "description": "SIEMENS SINUMERIK 840D 프로그래밍 설명서(고급) (A800137, 666p, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡4(H5-1000 #1, H5-1000 #2) H5 1000XT Infinite table, 202p.pdf", "languages": ["en"]}
@@ -1067,7 +1067,7 @@
             {"filename": "율곡4(H5-1000 #1, H5-1000 #2) CINCINNATI LAMB H5 1000XT (#605) 553p.pdf", "languages": ["en"]}
         ],
         "controller": [
-            {"filename": "율곡5(H5-1000 #1, H5-1000 #2, ECOSPEED FHT 1010, ZS-500 #1, ZS-500 #2, ZS-500 #3) Programming Instruction Advanced Siemens 840D A800137 , 666p.pdf", "languages": ["en"], "manual_type": "programming"}
+            {"filename": "율곡5(H5-1000 #1, H5-1000 #2, ECOSPEED FHT 1010, ZS-500 #1, ZS-500 #2, ZS-500 #3) Programming Instruction Advanced Siemens 840D A800137 , 666p.pdf", "languages": ["en"], "manual_type": "programming", "description": "SIEMENS SINUMERIK 840D 프로그래밍 설명서(고급) (A800137, 666p, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡4(H5-1000 #1, H5-1000 #2) H5 1000XT Infinite table, 202p.pdf", "languages": ["en"]}
@@ -1089,7 +1089,7 @@
             {"filename": "율곡5(ECOSPEED FHT 1010) a3 22쪽 Maintenance and Instruction Manual DST with Diagrams and Plans A800137, A3 22p A4 127P .pdf", "languages": ["en", "de"], "manual_type": "maintenance"}
         ],
         "controller": [
-            {"filename": "율곡5(H5-1000 #1, H5-1000 #2, ECOSPEED FHT 1010, ZS-500 #1, ZS-500 #2, ZS-500 #3) Programming Instruction Advanced Siemens 840D A800137 , 666p.pdf", "languages": ["en"], "manual_type": "programming"}
+            {"filename": "율곡5(H5-1000 #1, H5-1000 #2, ECOSPEED FHT 1010, ZS-500 #1, ZS-500 #2, ZS-500 #3) Programming Instruction Advanced Siemens 840D A800137 , 666p.pdf", "languages": ["en"], "manual_type": "programming", "description": "SIEMENS SINUMERIK 840D 프로그래밍 설명서(고급) (A800137, 666p, 영문)"}
         ],
         "electrical": [],
         "ladder": [],
@@ -1107,7 +1107,7 @@
 
         ],
         "controller": [
-            {"filename": "율곡5(H5-1000 #1, H5-1000 #2, ECOSPEED FHT 1010, ZS-500 #1, ZS-500 #2, ZS-500 #3) Programming Instruction Advanced Siemens 840D A800137 , 666p.pdf", "languages": ["en"], "manual_type": "programming"}
+            {"filename": "율곡5(H5-1000 #1, H5-1000 #2, ECOSPEED FHT 1010, ZS-500 #1, ZS-500 #2, ZS-500 #3) Programming Instruction Advanced Siemens 840D A800137 , 666p.pdf", "languages": ["en"], "manual_type": "programming", "description": "SIEMENS SINUMERIK 840D 프로그래밍 설명서(고급) (A800137, 666p, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡5(ZS-500 #1, ZS-500 #2, ZS-500 #3) ZS500 전기도면 Hydraulic diagram Pneumatic diagram, 166p.pdf", "languages": ["en", "de"]}
@@ -1129,7 +1129,7 @@
 
         ],
         "controller": [
-            {"filename": "율곡5(H5-1000 #1, H5-1000 #2, ECOSPEED FHT 1010, ZS-500 #1, ZS-500 #2, ZS-500 #3) Programming Instruction Advanced Siemens 840D A800137 , 666p.pdf", "languages": ["en"], "manual_type": "programming"}
+            {"filename": "율곡5(H5-1000 #1, H5-1000 #2, ECOSPEED FHT 1010, ZS-500 #1, ZS-500 #2, ZS-500 #3) Programming Instruction Advanced Siemens 840D A800137 , 666p.pdf", "languages": ["en"], "manual_type": "programming", "description": "SIEMENS SINUMERIK 840D 프로그래밍 설명서(고급) (A800137, 666p, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡5(ZS-500 #1, ZS-500 #2, ZS-500 #3) ZS500 전기도면 Hydraulic diagram Pneumatic diagram, 166p.pdf", "languages": ["en", "de"]}
@@ -1151,7 +1151,7 @@
 
         ],
         "controller": [
-            {"filename": "율곡5(H5-1000 #1, H5-1000 #2, ECOSPEED FHT 1010, ZS-500 #1, ZS-500 #2, ZS-500 #3) Programming Instruction Advanced Siemens 840D A800137 , 666p.pdf", "languages": ["en"], "manual_type": "programming"}
+            {"filename": "율곡5(H5-1000 #1, H5-1000 #2, ECOSPEED FHT 1010, ZS-500 #1, ZS-500 #2, ZS-500 #3) Programming Instruction Advanced Siemens 840D A800137 , 666p.pdf", "languages": ["en"], "manual_type": "programming", "description": "SIEMENS SINUMERIK 840D 프로그래밍 설명서(고급) (A800137, 666p, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡5(ZS-500 #1, ZS-500 #2, ZS-500 #3) ZS500 전기도면 Hydraulic diagram Pneumatic diagram, 166p.pdf", "languages": ["en", "de"]}
@@ -1363,9 +1363,9 @@
             {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Operating manual, 1034p.pdf", "languages": ["en"], "manual_type": "operation"}
         ],
         "controller": [
-            {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Matrix Operating manual, 208p.pdf", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Programming manual EIA ISO Program, 676p.pdf", "languages": ["en"], "manual_type": "programming"},
-            {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Programming manual MAZATROL Program, 638p.pdf", "languages": ["en"], "manual_type": "programming"}
+            {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Matrix Operating manual, 208p.pdf", "languages": ["ko"], "manual_type": "operation", "description": "MAZAK MAZATROL MATRIX 취급설명서 - INTEGREX i-200/i-400용 (208p, 국문)"},
+            {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Programming manual EIA ISO Program, 676p.pdf", "languages": ["en"], "manual_type": "programming", "description": "MAZAK MAZATROL MATRIX 프로그래밍 설명서(EIA/ISO 프로그램) - INTEGREX i-200/i-400용 (676p, 영문)"},
+            {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Programming manual MAZATROL Program, 638p.pdf", "languages": ["en"], "manual_type": "programming", "description": "MAZAK MAZATROL MATRIX 프로그래밍 설명서(MAZATROL 프로그램) - INTEGREX i-200/i-400용 (638p, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Electric diagram, 310p.pdf", "languages": ["en", "ja"]}
@@ -1390,9 +1390,9 @@
             {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Operating manual, 1034p.pdf", "languages": ["en"], "manual_type": "operation"}
         ],
         "controller": [
-            {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Matrix Operating manual, 208p.pdf", "languages": ["ko"], "manual_type": "operation"},
-            {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Programming manual EIA ISO Program, 676p.pdf", "languages": ["en"], "manual_type": "programming"},
-            {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Programming manual MAZATROL Program, 638p.pdf", "languages": ["en"], "manual_type": "programming"}
+            {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Matrix Operating manual, 208p.pdf", "languages": ["ko"], "manual_type": "operation", "description": "MAZAK MAZATROL MATRIX 취급설명서 - INTEGREX i-200/i-400용 (208p, 국문)"},
+            {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Programming manual EIA ISO Program, 676p.pdf", "languages": ["en"], "manual_type": "programming", "description": "MAZAK MAZATROL MATRIX 프로그래밍 설명서(EIA/ISO 프로그램) - INTEGREX i-200/i-400용 (676p, 영문)"},
+            {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Programming manual MAZATROL Program, 638p.pdf", "languages": ["en"], "manual_type": "programming", "description": "MAZAK MAZATROL MATRIX 프로그래밍 설명서(MAZATROL 프로그램) - INTEGREX i-200/i-400용 (638p, 영문)"}
         ],
         "electrical": [
             {"filename": "율곡4(INTEGREX i-200, INTEGREX i-400) MAZAK Electric diagram, 310p.pdf", "languages": ["en", "ja"]}

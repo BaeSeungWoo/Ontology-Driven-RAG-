@@ -14,11 +14,13 @@ import torch
 
 from app.embeddings import load_embeddings, ColpaliEmbedder
 from app.factories.config import Config
+from app.core.document_groups import DOCUMENT_GROUP_NAMES
 from app.core.bm25_tokenizer import tokenize_for_bm25
 from app.core.ladder_linker import LadderLinker
 from app.core.manual_scope import SCOPE_FALLBACK, preferred_manuals, read_parameter_pages, scope_note
 
 from pipeline.ingestion.kg_utils import match_entities, expand_bfs
+from pipeline.ingestion.machine_resolver import machine_documents
 
 @dataclass
 class RetrievalItem:
@@ -238,8 +240,10 @@ class BaseRetriever(ABC):
         return [item for item in candidates if not matching or item.metadata.get("container_type") != "pictures"
                 or item.id in matching]
 
-    def get_context(self, query: str, machine_code: str = "ALL") -> tuple[str, list[str], list[str], list[dict]]:
-        result = self.search(query=query, machine_code=machine_code)
+    def get_context(self, query: str, machine_code: str = "ALL", *,
+                    document_group: str | None = None) -> tuple[str, list[str], list[str], list[dict]]:
+        scope = {"document_group": document_group} if document_group else {}
+        result = self.search(query=query, machine_code=machine_code, **scope)
         result.items = self._with_page_figures(result.items, machine_code, query)
 
         return format_retrieval_context(result, self._to_json_safe)
@@ -336,12 +340,17 @@ class ChromaRetriever(BaseRetriever):
 
         return items
 
-    def search(self, query: str, top_k: int = 5, machine_code: str = "ALL", *, source_files=None, **kwargs) -> RetrievalResult:
+    def search(self, query: str, top_k: int = 5, machine_code: str = "ALL", *,
+               source_files=None, document_group: str | None = None, **kwargs) -> RetrievalResult:
         top_k = top_k or self.config.vector_db.retrieval_k
         candidate_k = max(top_k * 4, 20)
 
         machine = self.config.machines.get(machine_code, {})
         filenames, scope_label, purpose = preferred_manuals(query, machine)
+        if document_group:
+            source_files = machine_documents(machine, document_group)
+            if not source_files:
+                return RetrievalResult(items=[], context=f"‘{DOCUMENT_GROUP_NAMES[document_group]}’ 그룹에 등록된 문서가 없습니다.")
         if source_files is not None:
             if not source_files:
                 return RetrievalResult(items=[], context="")
@@ -349,7 +358,11 @@ class ChromaRetriever(BaseRetriever):
         vector_items = self._vector_search(query, machine_code, candidate_k, filenames)
         note = ""
         label = ""
-        if source_files is None and filenames and vector_items:
+        if document_group:
+            label = {"manual": "장비", "controller": "컨트롤러"}.get(document_group, "")
+            note = (f"‘{DOCUMENT_GROUP_NAMES[document_group]}’ 그룹의 근거로만 답변하세요. "
+                    "해당 그룹에서 확인할 수 없으면 근거가 부족하다고 알려주세요.")
+        elif source_files is None and filenames and vector_items:
             label = scope_label
             note = scope_note(machine, label)
         elif source_files is None and filenames:
@@ -384,7 +397,7 @@ class ChromaRetriever(BaseRetriever):
             )
 
         items = _deduplicate_items(raw_items, top_k)
-        if filenames and purpose == "parameter":
+        if filenames and purpose == "parameter" and document_group in (None, "controller"):
             read_parameter_pages(items, filenames, self.config.id)
         return RetrievalResult(items=items, context=note)
 

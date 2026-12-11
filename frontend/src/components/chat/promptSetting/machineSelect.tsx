@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown, CircleAlert } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, Search } from "lucide-react";
 import { useMachine } from "@/components/machineProvider";
 import styles from "./machineSelect.module.css";
 
@@ -13,15 +13,16 @@ export default function MachineSelect({ value, onChange, disabled = false }: {
   const { machines, status, refreshMachines } = useMachine();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const controlRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const listId = useId();
 
   useEffect(() => {
     if (!isOpen) return;
-    const list = listRef.current;
-    (list?.querySelector<HTMLButtonElement>("button:not(:disabled)") ?? list)?.focus();
+    searchRef.current?.focus();
     const onPointerDown = (event: PointerEvent) => {
       if (!controlRef.current?.contains(event.target as Node)) setIsOpen(false);
     };
@@ -29,6 +30,10 @@ export default function MachineSelect({ value, onChange, disabled = false }: {
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [isOpen]);
 
+  const query = search.trim().toLowerCase();
+  const visibleMachines = machines.filter(machine => machine.machine_code.toLowerCase().includes(query)
+    || machine.machine_name.toLowerCase().includes(query))
+    .sort((a, b) => a.machine_code.localeCompare(b.machine_code, undefined, { numeric: true }));
   const selected = machines.find(machine => machine.machine_code === value);
   const isUnready = (machine: typeof machines[number]) => !machine.can_select;
   const readinessLabel = (machine: typeof machines[number]) => machine.readiness === "no_documents" ? "준비 중 · 매뉴얼 미등록"
@@ -37,6 +42,13 @@ export default function MachineSelect({ value, onChange, disabled = false }: {
     : status === "error" ? "장비 목록 조회 실패"
     : value === "ALL" ? "전체 장비" : value && !selected ? `${value} · 미등록 장비`
     : machines.length === 0 ? "등록된 장비 없음" : "장비 선택";
+
+  function openPicker() {
+    if (isOpen) return;
+    setSearch("");
+    refreshMachines();
+    setIsOpen(true);
+  }
 
   return (
     <div ref={controlRef} className={styles.control}
@@ -52,18 +64,17 @@ export default function MachineSelect({ value, onChange, disabled = false }: {
       }}
     >
       <button ref={triggerRef} type="button" className={styles.trigger}
-        aria-label="장비 목록" aria-haspopup="listbox" aria-expanded={isOpen}
-        aria-controls={isOpen ? listId : undefined}
+        aria-label="장비 목록" aria-haspopup="dialog" aria-expanded={isOpen}
+        aria-controls={isOpen ? `${listId}-panel` : undefined}
         disabled={disabled || status !== "ready" || machines.length === 0}
         onClick={() => {
-          if (!isOpen) refreshMachines();
-          setIsOpen(open => !open);
+          if (isOpen) setIsOpen(false);
+          else openPicker();
         }}
         onKeyDown={event => {
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
-            if (!isOpen) refreshMachines();
-            setIsOpen(true);
+            openPicker();
           }
         }}
       >
@@ -73,9 +84,30 @@ export default function MachineSelect({ value, onChange, disabled = false }: {
         <ChevronDown aria-hidden="true" size={13} className={styles.chevron} />
       </button>
       {isOpen && (
-        <div className={styles.panel}>
-          <div className={styles.heading}><strong>장비 목록</strong><span>{machines.length}대</span></div>
+        <div className={styles.panel} id={`${listId}-panel`} role="dialog" aria-labelledby={`${listId}-title`}>
+          <div className={styles.heading}>
+            <strong id={`${listId}-title`}>장비 목록</strong>
+            <span aria-live="polite">{query ? `${visibleMachines.length}/${machines.length}대` : `${machines.length}대`}</span>
+          </div>
           <p id={`${listId}-guide`} className={styles.guide}>장비를 선택하면 해당 장비의 매뉴얼을 확인합니다. 장비를 변경하면 새 대화를 시작합니다.</p>
+          <div className={styles.search}>
+            <Search size={15} aria-hidden="true" />
+            <input ref={searchRef} type="search" aria-label="장비 검색" aria-controls={listId}
+              placeholder="M코드 또는 장비명" value={search}
+              onChange={event => {
+                setSearch(event.target.value);
+                if (listRef.current) listRef.current.scrollTop = 0;
+              }}
+              onKeyDown={event => {
+                if (event.key !== "ArrowDown") return;
+                const first = listRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+                if (first) {
+                  event.preventDefault();
+                  first.focus();
+                }
+              }}
+            />
+          </div>
           <div ref={listRef} id={listId} role="listbox" aria-label="장비" aria-describedby={`${listId}-guide`}
             tabIndex={-1} className={styles.list}
             onKeyDown={event => {
@@ -83,12 +115,16 @@ export default function MachineSelect({ value, onChange, disabled = false }: {
               event.preventDefault();
               const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
               const current = options.indexOf(document.activeElement as HTMLButtonElement);
+              if (event.key === "ArrowUp" && current === 0) {
+                searchRef.current?.focus();
+                return;
+              }
               const index = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1
                 : event.key === "ArrowDown" ? Math.min(current + 1, options.length - 1) : Math.max(current - 1, 0);
               options[index]?.focus();
             }}
           >
-            {machines.map(machine => (
+            {visibleMachines.map(machine => (
               <button type="button" role="option" key={machine.machine_code}
                 aria-selected={machine.machine_code === value} disabled={disabled || !machine.can_select}
                 className={`${styles.option} ${isUnready(machine) ? styles.unready : ""}`}
@@ -101,7 +137,7 @@ export default function MachineSelect({ value, onChange, disabled = false }: {
                 <span aria-hidden="true" className={`${styles.dot} ${isUnready(machine) ? styles.unreadyDot : machine.machine_code === value ? styles.assigned : ""}`} />
                 <span className={styles.machineText}>
                   <strong>{machine.machine_name}</strong>
-                  <span>{machine.machine_controller} {machine.machine_ver}</span>
+                  <span>{machine.machine_code} · {machine.machine_controller} {machine.machine_ver}</span>
                   {isUnready(machine) && <span className={styles.readiness}>{readinessLabel(machine)}</span>}
                 </span>
                 {isUnready(machine) ? <CircleAlert size={16} aria-hidden="true" />
@@ -109,6 +145,7 @@ export default function MachineSelect({ value, onChange, disabled = false }: {
               </button>
             ))}
           </div>
+          {visibleMachines.length === 0 && <p className={styles.empty}>일치하는 장비가 없습니다.</p>}
         </div>
       )}
     </div>

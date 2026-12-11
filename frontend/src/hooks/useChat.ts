@@ -240,7 +240,9 @@ export const useChat = ({ selectedSessionId, promptNo, onSessionId, onDocument, 
           ? { ...item, content: answer.content, metadata: answer.metadata } : item);
         publish();
       });
-      conversation.restoreMemory = saved.status !== "completed";
+      if (saved.status !== "completed" || !saved.metadata.document_open_request) {
+        conversation.restoreMemory = saved.status !== "completed";
+      }
       if (saved.status === "completed") {
         if (!cancelled && epoch === viewEpoch.current && conversation === view.current
             && saved.message_id === messageId && saved.metadata.generation_id === generationId) {

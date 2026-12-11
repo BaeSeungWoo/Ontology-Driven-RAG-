@@ -411,6 +411,86 @@
   list-style-type: decimal;
 }
 
+.documentChoices > ol > li:has(> blockquote) + li {
+  margin-top: 12px;
+}
+
+.documentChoices > ol > li > p {
+  margin-bottom: 0;
+}
+
+.documentChoices > ol > li > blockquote {
+  margin: 4px 0 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--chat-pane-border);
+}
+
+.markdownContent.documentChoices > ol > li > blockquote > p {
+  margin: 0;
+  color: var(--chat-muted-text);
+}
+
+.pdfGroups { margin: 12px 0; padding: 0; list-style: none; }
+.pdfGroup {
+  border: 1px solid var(--chat-pane-border);
+  border-radius: 8px;
+}
+.pdfGroup + .pdfGroup { margin-top: 8px; }
+.pdfGroupToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pdfGroupToggle::-webkit-details-marker { display: none; }
+.pdfDirectOpen { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 700; text-align: left; }
+.pdfDirectOpen .pdfPageNumber { flex: none; white-space: nowrap; color: var(--chat-accent, #1b5e9e); }
+.pdfGroupToggle > span { min-width: 0; overflow-wrap: anywhere; }
+.pdfGroupDescription { color: var(--chat-muted-text); font-weight: 400; }
+.pdfGroupToggle > svg { flex-shrink: 0; transform: rotate(180deg); }
+.pdfGroup details[open] .pdfGroupToggle { background: var(--chat-pane-bg); }
+.pdfGroup details[open] .pdfGroupToggle > svg { transform: none; }
+.pdfPages { margin: 0; padding: 0; list-style: none; }
+.pdfPages > li { border-top: 1px solid var(--chat-pane-border); }
+.pdfChoice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--chat-accent, #1b5e9e);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pdfChoice:hover, .pdfGroupToggle:hover { background: #edf4ff; }
+.pdfChoice:focus-visible, .pdfGroupToggle:focus-visible { outline: 2px solid #1659c7; outline-offset: -2px; }
+.pdfPageNumber { flex: 0 0 42px; font-weight: 600; }
+.pdfChoices .pdfPagePreview {
+  display: -webkit-box;
+  min-width: 0;
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--chat-pane-border);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--chat-muted-text);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.pdfChoices .pdfDirectPreview { margin: 0 12px 8px; }
+
 .markdownContent ul {
   list-style-type: disc;
 }
