@@ -124,6 +124,7 @@
 }
 
 .referenceCardList {
+  container-type: inline-size;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -153,29 +154,20 @@
   font-weight: 700;
 }
 
-.citedRetrieval {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-}
-
 .citedBranchLabel {
+  min-width: 0;
+  overflow: hidden;
   color: var(--chat-title-color);
   font-size: 12px;
   font-weight: 700;
-  word-break: keep-all;
-}
-
-.citedRetrieval .referenceCardScore,
-.citedRetrieval ~ .referenceCardPage {
-  font-size: 11px;
-}
-
-.citedRetrieval ~ .referenceCardPage {
+  line-height: 20px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.citedRetrieval ~ svg {
+.citedCardMeta .referenceCardScore,
+.citedCardMeta .referenceCardPage,
+.citedCardMeta > svg {
   flex-shrink: 0;
 }
 
@@ -230,6 +222,20 @@
   min-width: 0;
 }
 
+.citedCardMeta {
+  gap: 4px;
+  white-space: nowrap;
+}
+
+@container (max-width: 300px) {
+  .referenceCard:has(.citedCardMeta) { padding-inline: 6px; }
+  .citedCardMeta { gap: 2px; }
+  .citedBranchLabel { font-size: 11px; }
+  .citedBranchLabel .branchBadge { padding-inline: 2px; }
+  .citedCardMeta > svg { width: 12px; }
+  .rankPrefix { display: none; }
+}
+
 .referenceCardNumber {
   width: 20px;
   height: 20px;
@@ -264,29 +270,27 @@
   white-space: nowrap;
 }
 
-.citedDocumentName {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.referenceCardToggle[aria-expanded="false"] .citedDocumentName {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
 .citedDocumentCaption {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.citedDocumentCaption .citedDocumentName {
+  max-width: 55%;
 }
 
 .controllerDescription {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   color: var(--chat-muted-text);
   font-size: 11px;
   font-weight: 400;
   line-height: 1.4;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .referenceCardSummary {
@@ -1109,7 +1113,7 @@
 
 .referenceCardToggle:focus-visible { outline: 2px solid #1455ff; outline-offset: 3px; }
 .referenceCardActive .referenceCardNumber { background: #1455ff; }
-.referenceCardActive .referenceCardDocument { white-space: normal; }
+.referenceCardActive .referenceCardDocument:not(.citedDocumentName) { white-space: normal; }
 .inlineReferenceDetail .chunkCard { border: 0; padding: 0; background: transparent; }
 .inlineReferenceDetail .chunkDocument {
   max-height: none;

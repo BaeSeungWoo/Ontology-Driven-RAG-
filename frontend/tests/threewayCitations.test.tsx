@@ -74,8 +74,8 @@ it("shows collapsed cards in first-mention order with visible document names and
   const list = screen.getByRole("region", { name: "참조 요약" });
   const cards = within(list).getAllByRole("button");
   expect(cards.map(card => within(card).getByText(/^\d+$/).textContent)).toEqual(["1", "2", "3", "4"]);
-  const branchLabels = ["M - 이미지로 찾은 페이지 근거", "V - 텍스트 벡터 검색", "D - 부품·항목 번호 추가 검색", "I - 그래프 문단·표"];
-  expect(cards.map(card => within(card).getByText(/^검색 순위 /).textContent))
+  const branchLabels = ["M - 멀티모달", "V - 벡터검색", "D - 부품·항목 번호 추가 검색", "I - 지식그래프"];
+  expect(cards.map(card => within(card).getByTitle(/^검색 순위 /).textContent))
     .toEqual(["검색 순위 7", "검색 순위 2", "검색 순위 11", "검색 순위 1"]);
   expect(cards.map(card => within(card).getByText(/^p\./).textContent)).toEqual(["p.17", "p.22", "p.14", "p.12"]);
   expect(screen.getAllByRole("link", { name: /참조/ }).map(link => link.getAttribute("href")))
@@ -147,7 +147,7 @@ it("matches the three numbered citations to cards and groups the other seventeen
   render(<AnswerWithEvidence />);
   expect(screen.getByRole("heading", { name: "답변에서 인용한 근거 3개" })).toBeDefined();
   expect(screen.getByRole("heading", { name: "참고 근거 17개" })).toBeDefined();
-  for (const label of ["I · 그래프 문단·표 8개", "V · 텍스트 벡터 검색 4개", "M · 이미지로 찾은 페이지 근거 5개"]) {
+  for (const label of ["I - 지식그래프 8개", "V - 벡터검색 4개", "M - 멀티모달 5개"]) {
     expect(screen.getByText(label).closest("details")?.open).toBe(false);
   }
   const links = screen.getAllByRole("link", { name: /참조/ });
@@ -155,18 +155,18 @@ it("matches the three numbered citations to cards and groups the other seventeen
     ["1", "#chunk-5"], ["2", "#chunk-2"], ["3", "#chunk-12"],
   ]);
   fireEvent.click(links[2]);
-  const citedCard = screen.getByRole("button", { name: /V - 텍스트 벡터 검색.*Manual-12.pdf/ }).closest("article")!;
-  expect(within(citedCard).getByText("V").closest("strong")?.textContent).toBe("V - 텍스트 벡터 검색");
+  const citedCard = screen.getByRole("button", { name: /V - 벡터검색.*Manual-12.pdf/ }).closest("article")!;
+  expect(within(citedCard).getByText("V").closest("strong")?.textContent).toBe("V - 벡터검색");
   expect(within(citedCard).getByText("근거 원문 12")).toBeDefined();
   fireEvent.click(within(citedCard).getByRole("button", { name: "참고문서 열기" }));
   expect(openPdf).toHaveBeenCalledWith(expect.objectContaining({
     referenceLabel: "참조3", sourceDocName: "Manual-12.pdf", pageRange: "22",
   }));
 
-  fireEvent.click(screen.getByText("M · 이미지로 찾은 페이지 근거 5개"));
-  fireEvent.click(screen.getByRole("button", { name: /Manual-20.pdf/ }));
+  fireEvent.click(screen.getByText("M - 멀티모달 5개"));
+  fireEvent.click(screen.getByRole("button", { name: /M - 멀티모달.*Manual-20.pdf/ }));
   const referenceCard = screen.getByText("근거 원문 20").closest("article")!;
-  expect(within(referenceCard).getByTitle("이미지로 찾은 페이지 근거").textContent).toBe("M");
+  expect(within(referenceCard).getByTitle("멀티모달").textContent).toBe("M");
   fireEvent.click(await within(referenceCard).findByRole("button", { name: "참고문서 열기" }));
   expect(openPdf).toHaveBeenLastCalledWith(expect.objectContaining({
     referenceLabel: "참고 근거", sourceDocName: "Manual-20.pdf", pageRange: "30",
@@ -200,7 +200,7 @@ it("restores markerless history with zero citations and preserves optional or un
   expect(screen.getByRole("heading", { name: "참고 근거 2개" })).toBeDefined();
   expect(screen.getByLabelText("인용 청크 0개")).toBeDefined();
   expect(screen.queryByRole("link", { name: /참조/ })).toBeNull();
-  expect(screen.getByText("D · 부품·항목 번호 추가 검색 1개")).toBeDefined();
+  expect(screen.getByText("D - 부품·항목 번호 추가 검색 1개")).toBeDefined();
   expect(screen.getByText("경로 미기록 1개")).toBeDefined();
 });
 

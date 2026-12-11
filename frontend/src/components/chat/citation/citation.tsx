@@ -23,9 +23,9 @@ import styles from "./citation.module.css";
 
 const evidenceTabs = ["문서 근거", "도면·래더", "지식그래프"] as const;
 const branchNames: Record<ThreewayBranch, string> = {
-  I: "그래프 문단·표",
-  V: "텍스트 벡터 검색",
-  M: "이미지로 찾은 페이지 근거",
+  I: "지식그래프",
+  V: "벡터검색",
+  M: "멀티모달",
   D: "부품·항목 번호 추가 검색",
 };
 const referenceGroups = ["I", "V", "M", "D", "unknown"] as const;
@@ -349,7 +349,7 @@ export default function Citation({
                   const chunks = otherChunks.filter(chunk => evidenceBranch(chunk) === branch);
                   if (!chunks.length) return null;
                   return <details key={`${activeMessage.message_id}-${branch}`} className={styles.otherEvidence}>
-                    <summary>{branch === "unknown" ? "경로 미기록" : `${branch} · ${branchNames[branch]}`} {chunks.length}개</summary>
+                    <summary>{branch === "unknown" ? "경로 미기록" : `${branch} - ${branchNames[branch]}`} {chunks.length}개</summary>
                     {chunks.map(chunk => renderReferenceCard(chunk.index, chunk))}
                   </details>;
                 })}
@@ -372,7 +372,8 @@ export default function Citation({
     const sourceDocName = documentName(chunk);
     const description = isThreewayCitation ? activeMetadata?.controller_descriptions?.[sourceDocName] : undefined;
     const displayDescription = typeof description === "string" ? description.replace(controllerDocumentLanguageSuffix, "") : "";
-    const documentTitle = <strong className={`${styles.referenceCardDocument} ${isThreewayCitation ? styles.citedDocumentName : ""}`}>
+    const documentTitle = <strong className={`${styles.referenceCardDocument} ${isThreewayCitation ? styles.citedDocumentName : ""}`}
+      title={isThreewayCitation ? sourceDocName : undefined}>
       {sourceDocName}
     </strong>;
     const isCms = chunk?.metadata?.source_kind === "cms";
@@ -386,22 +387,19 @@ export default function Citation({
         <button type="button" className={styles.referenceCardToggle} aria-expanded={isExpanded}
           ref={isThreewayCitation && isExpanded ? selectedCitedButton : undefined}
           onClick={() => handleReferenceCardClick(messageId, chunkIndex)}>
-          <span className={styles.referenceCardMeta}>
+          <span className={`${styles.referenceCardMeta} ${isThreewayCitation ? styles.citedCardMeta : ""}`}>
             {label !== undefined && <span className={styles.referenceCardNumber}>{label}</span>}
-            {isThreewayCitation ? <span className={styles.citedRetrieval}>
-              <strong className={styles.citedBranchLabel}>
-                {branch === "unknown" ? "경로 미기록" : <>
-                  <abbr className={styles.branchBadge} title={branchNames[branch]}>{branch}</abbr> - {branchNames[branch]}
-                </>}
-              </strong>
-              <span className={styles.referenceCardScore}>{rankLabel ?? "검색 순위 미기록"}</span>
-            </span> : <>
-              {showThreewayEvidence && branch !== "unknown" && <abbr className={styles.branchBadge}
-                title={branchNames[branch]} aria-label={`${branch} · ${branchNames[branch]}`}>{branch}</abbr>}
-              <span className={styles.referenceCardScore}>
-                {isCms ? "DB 조회 근거" : typeof score === "number" ? `관련도 ${score.toFixed(3)}` : rankLabel ?? "참조 문서"}
-              </span>
-            </>}
+            {isThreewayCitation ? <strong className={styles.citedBranchLabel}
+              title={branch === "unknown" ? undefined : branchNames[branch]}>
+              {branch === "unknown" ? "경로 미기록" : <>
+                <abbr className={styles.branchBadge}>{branch}</abbr> - {branchNames[branch]}
+              </>}
+            </strong> : showThreewayEvidence && branch !== "unknown" && <abbr className={styles.branchBadge}
+              title={branchNames[branch]} aria-label={`${branch} - ${branchNames[branch]}`}>{branch}</abbr>}
+            <span className={styles.referenceCardScore} title={isThreewayCitation ? rankLabel ?? "검색 순위 미기록" : undefined}>
+              {isThreewayCitation ? <><span className={styles.rankPrefix}>검색 </span>순위 {chunk?.retrieval_rank ?? "미기록"}</>
+                : isCms ? "DB 조회 근거" : typeof score === "number" ? `관련도 ${score.toFixed(3)}` : rankLabel ?? "참조 문서"}
+            </span>
             {!isCms && <span className={styles.referenceCardPage}>
               {typeof knowledgeRow === "number" ? `원문 ${knowledgeRow}행` : getChunkPageLabel(chunk) ?? "페이지 -"}
             </span>}
@@ -409,7 +407,7 @@ export default function Citation({
           </span>
           {displayDescription ? <span className={styles.citedDocumentCaption}>
             {documentTitle}
-            <small className={styles.controllerDescription}>{displayDescription}</small>
+            <small className={styles.controllerDescription} title={displayDescription}>{displayDescription}</small>
           </span> : documentTitle}
         </button>
         {isExpanded && referenceDetail}
