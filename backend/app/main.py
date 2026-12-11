@@ -216,7 +216,7 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
         reply = await document_reply(service, request, effective_machine_code, ASSET_ROOT, database.documentHistory)
         if reply is not None:
             metadata, content = reply
-            yield {"type": "metadata", "data": metadata}
+            yield {"type": "metadata", "data": {**metadata, "document_open_request": True}}
             yield {"type": "token", "data": content}
             return
         events = service.ask_stream(

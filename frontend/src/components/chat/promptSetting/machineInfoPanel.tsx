@@ -3,6 +3,14 @@
 import type { MachineInfo } from "@/types/prompt";
 import styles from "./promptSetting.module.css";
 
+const documentGroups = [
+  ["manual", "장비 관련 매뉴얼"],
+  ["controller", "컨트롤러 관련 매뉴얼"],
+  ["electrical", "전기도면/회로도"],
+  ["ladder", "LADDER 정보"],
+  ["etc", "기타"],
+] as const;
+
 type MachineInfoPanelProps = {
   machineCode: string | null;
   machineInfo: MachineInfo | null;
@@ -17,8 +25,11 @@ export default function MachineInfoPanel({
   const machineSpec = machineInfo
     ? `${machineInfo.machine_maker} / ${machineInfo.machine_ver} / ${machineInfo.machine_controller}`
     : "-";
-  const documents = Object.values(machineInfo?.document ?? {}).flat()
-    .map((document) => typeof document === "string" ? document : document.filename);
+  const groups = documentGroups.map(([kind, label]) => ({
+    kind,
+    label,
+    documents: machineInfo?.document?.[kind] ?? [],
+  })).filter(({ documents }) => documents.length > 0);
 
   return (
     <section className={styles.machineInfoBox} aria-label="장비 정보">
@@ -36,15 +47,23 @@ export default function MachineInfoPanel({
           <dt>제조사/버전/컨트롤러</dt>
           <dd>{machineSpec}</dd>
         </div>
-        <div className={styles.machineInfoRow}>
+        <div className={`${styles.machineInfoRow} ${styles.machineReferencesRow}`}>
           <dt>참조문서</dt>
           <dd>
-            {documents.length > 0 ? (
-              <ul className={styles.machineDocumentList}>
-                {documents.map((documentName) => (
-                  <li key={documentName}>{documentName}</li>
+            {groups.length > 0 ? (
+              <div className={styles.machineDocumentGroups}>
+                {groups.map(({ kind, label, documents }) => (
+                  <div key={kind}>
+                    <h3 className={styles.machineDocumentHeading}>{label}</h3>
+                    <ul className={styles.machineDocumentList} aria-label={label}>
+                      {documents.map((document) => {
+                        const name = typeof document === "string" ? document : document.filename;
+                        return <li key={name}>{name}</li>;
+                      })}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
+              </div>
             ) : (
               "-"
             )}

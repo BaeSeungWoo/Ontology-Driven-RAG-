@@ -10,7 +10,7 @@ import { useMachine } from "@/components/machineProvider";
 import type { ChatChunk } from "@/types/chatApi";
 import { streamExplanation } from "@/services/explanationApi";
 import type { MachineLadderNet } from "@/services/ladderApi";
-import { Maximize2, Minimize2, Minus, Trash2 } from "lucide-react";
+import { Maximize2, Minimize2, Minus, Trash2, X } from "lucide-react";
 import FigureExplanation, { type FigureStatus } from "./figureExplanation";
 import AlarmExplanation from "./alarmExplanation";
 import figureStyles from "./figureExplanation.module.css";
@@ -161,6 +161,7 @@ export default function FigureExplanationProvider({ children }: { children: Reac
           onClose={() => { setReopened(null); clearNavigation(); }} />}
       {figures.map(figure => {
         const title = figure.kind === "ladder" ? "래더 신호 분석" : figure.kind === "pdf" ? "PDF 문서" : figure.kind === "alarm" ? "알람 분석" : "그림 설명";
+        const closeLabel = `${title} ${figure.kind === "pdf" ? "닫기" : "삭제"}`;
         const navigate = figure.kind === "ladder" && status === "ready" &&
           figure.machineCode === executionMachineCode && figure.factoryId === factoryId
           ? (target: LadderTarget) => {
@@ -178,7 +179,9 @@ export default function FigureExplanationProvider({ children }: { children: Reac
             <button type="button" aria-label={`${title} ${expanded ? "크기 복원" : "확대"}`} onClick={() => setExpanded(value => !value)}>
               {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             </button>
-            <button type="button" aria-label={`${title} 삭제`} title={`${title} 삭제`} onClick={() => remove(figure.id)}><Trash2 size={16} /></button>
+            <button type="button" aria-label={closeLabel} title={closeLabel} onClick={() => remove(figure.id)}>
+              {figure.kind === "pdf" ? <X size={16} /> : <Trash2 size={16} />}
+            </button>
           </header>
           <div className={styles.content}>{figure.kind === "pdf"
             ? <PdfDocumentViewer {...figure} variant="embedded" />
@@ -210,7 +213,9 @@ export default function FigureExplanationProvider({ children }: { children: Reac
                   {figure.status === "loading" ? "생성 중" : figure.status === "complete" ? "완료" : "오류"}
                 </span>}
               </button>
-              <button type="button" aria-label={`${figure.label} ${figure.kind === "ladder" ? "래더 신호 분석" : figure.kind === "pdf" ? "PDF 문서" : figure.kind === "alarm" ? "알람 분석" : "그림 설명"} 삭제`} onClick={() => remove(figure.id)}><Trash2 size={14} /></button>
+              {figure.kind === "pdf"
+                ? <button type="button" aria-label={`${figure.label} PDF 문서 닫기`} title="PDF 문서 닫기" onClick={() => remove(figure.id)}><X size={14} /></button>
+                : <button type="button" aria-label={`${figure.label} ${figure.kind === "ladder" ? "래더 신호 분석" : figure.kind === "alarm" ? "알람 분석" : "그림 설명"} 삭제`} onClick={() => remove(figure.id)}><Trash2 size={14} /></button>}
             </div>
           ))}
         </aside>, ladderHost ?? document.body

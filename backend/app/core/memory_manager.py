@@ -21,6 +21,7 @@ def completed_history(rows):
                 metadata = None
         if isinstance(metadata, dict) and (
             metadata.get("request_failed") or metadata.get("generation_status", "completed") != "completed"
+            or metadata.get("document_open_request") or metadata.get("document_choices") or metadata.get("opened_document")
         ):
             continue
         messages.extend(({"role": "user", "content": question[3]},

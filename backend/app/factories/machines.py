@@ -15,7 +15,8 @@ PROMPT_FACTORIES = {"yunam", "poongsan", "yulkok"}
 
 def factory_ids():
     ids = [key.strip() for key in os.environ.get("FACTORY_IDS", "").split(",")]
-    if any(not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", key) for key in ids) or len(set(ids)) != len(ids):
+    ids = [key for key in ids if key not in {"3way", "waff"}]
+    if not ids or any(not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", key) for key in ids) or len(set(ids)) != len(ids):
         raise ValueError(".env.back의 FACTORY_IDS에 서로 다른 공장 폴더명을 입력하세요.")
     return ids
 

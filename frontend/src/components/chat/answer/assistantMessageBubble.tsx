@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import Image from "next/image";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -16,7 +17,7 @@ import AnswerFeedback from "./answerFeedback";
 import AssetPanel from "../assetPanel";
 import { getLadderChunks, getReferenceItems } from "../citation/citationUtils";
 import { SignalButton, signalButtons } from "../ladderAnswer";
-import { useLadderAnalysis } from "../figureExplanationProvider";
+import { useLadderAnalysis, usePdfDocument } from "../figureExplanationProvider";
 
 type AssistantMessageBubbleProps = {
   ladderAddresses?: ReadonlySet<string>;
@@ -48,11 +49,26 @@ export default function AssistantMessageBubble({
   // =========================
   const normalizedText = message.text.trim();
   const { openAnswerSignal } = useLadderAnalysis();
+  const openPdf = usePdfDocument();
   // 빈 답변 placeholder와 실제 스트리밍 중 상태를 분리해 spinner 유지 시간을 제어한다.
   const isPlaceholderLoading =
     normalizedText.length === 0 || normalizedText === "(응답 생성 중...)";
   const isThinking = isGenerating;
   const isInterrupted = !isThinking && (isPlaceholderLoading || message.metadata?.request_failed === true);
+  const choices = message.metadata?.document_choices;
+  const opened = message.metadata?.opened_document || message.metadata?.ui_action?.type === "open_document";
+  const pdfChoices = !isThinking && !isInterrupted && !opened && Array.isArray(choices)
+    ? choices.flatMap(({ document, excerpt, page, description }) => document ? [{ document, excerpt, page, description }] : []) : [];
+  const pdfGroups = new Map<string, typeof pdfChoices>();
+  for (const choice of pdfChoices) {
+    const key = choice.document.asset_url.split("#")[0];
+    const group = pdfGroups.get(key);
+    if (group) group.push(choice);
+    else pdfGroups.set(key, [choice]);
+  }
+  const showPdfChoices = pdfGroups.size > 0;
+  const hasPageGroups = Array.from(pdfGroups.values()).some(pages => pages.length > 1);
+  const hasDirectChoices = Array.from(pdfGroups.values()).some(pages => pages.length === 1);
   const retryAttempt = message.metadata?.retry_attempt;
   const elapsedMs = message.metadata?.elapsed_ms;
   const elapsedLabel = typeof elapsedMs === "number" && Number.isFinite(elapsedMs) && elapsedMs >= 0
@@ -161,15 +177,15 @@ export default function AssistantMessageBubble({
         </span>
       </div>
       <div
-        className={`${styles.messageBody} ${styles.messageBodyInteractive} ${
+        className={`${styles.messageBody} ${showPdfChoices ? "" : styles.messageBodyInteractive} ${
           isActive ? styles.messageBodyActive : ""
         }`}
-        onClick={handleActivate}
-        onKeyDown={handleActivateByKeyboard}
-        tabIndex={0}
-        role="button"
-        aria-pressed={isActive}
-        aria-label="답변 선택"
+        onClick={showPdfChoices ? undefined : handleActivate}
+        onKeyDown={showPdfChoices ? undefined : handleActivateByKeyboard}
+        tabIndex={showPdfChoices ? undefined : 0}
+        role={showPdfChoices ? undefined : "button"}
+        aria-pressed={showPdfChoices ? undefined : isActive}
+        aria-label={showPdfChoices ? undefined : "답변 선택"}
       >
         {message.llmMode === "electrical" && (isThinking || !!message.metadata?.progress_history?.length) && (
           <ElectricalProgress
@@ -188,8 +204,66 @@ export default function AssistantMessageBubble({
               ...
             </span>
           </div>
+        ) : showPdfChoices ? (
+          <div className={styles.pdfChoices}>
+            <p>{!hasPageGroups ? "열려는 문서를 눌러 주세요."
+              : hasDirectChoices ? "열려는 문서나 페이지를 눌러 주세요."
+              : "문서를 펼쳐 열려는 페이지를 눌러 주세요."}</p>
+            <ul className={styles.pdfGroups} aria-label="열 수 있는 PDF">
+              {Array.from(pdfGroups, ([documentKey, pages]) => {
+                const name = pages[0].document.document_name;
+                const description = pages[0].description;
+                const title = <span>{name}{description && <span className={styles.pdfGroupDescription}> - {description}</span>}</span>;
+                const openPage = ({ document, page }: typeof pages[number]) => void openPdf({
+                  documentKey, sourceDocName: name, pageRange: String(page), pageLabel: `p.${page}`,
+                  chunkText: "", referenceLabel: name,
+                }, document);
+                if (pages.length === 1) {
+                  const item = pages[0];
+                  return (
+                    <li key={documentKey} className={styles.pdfGroup}>
+                      <button type="button" className={`${styles.pdfGroupToggle} ${styles.pdfDirectOpen}`}
+                        onClick={() => openPage(item)}>
+                        {title}
+                        <span className={styles.pdfPageNumber}>{item.page}p</span>
+                      </button>
+                      {item.excerpt && <p className={`${styles.pdfPagePreview} ${styles.pdfDirectPreview}`}>
+                        {item.excerpt.replace(/\s*\.{4,}.*$/, "").trim()}
+                      </p>}
+                    </li>
+                  );
+                }
+                return (
+                  <li key={documentKey} className={styles.pdfGroup}>
+                    <details>
+                      <summary className={styles.pdfGroupToggle}>
+                        {title}
+                        <ChevronDown size={16} aria-hidden="true" />
+                      </summary>
+                      <ul className={styles.pdfPages} aria-label={`${name} 페이지`}>
+                        {pages.map((item) => {
+                          const { document, excerpt, page } = item;
+                          const preview = excerpt?.replace(/\s*\.{4,}.*$/, "").trim();
+                          return (
+                            <li key={document.asset_url}>
+                              <button type="button" className={styles.pdfChoice} aria-label={`${name} ${page}페이지 열기`}
+                                onClick={() => openPage(item)}>
+                                <span className={styles.pdfPageNumber}>{page}p</span>
+                                {preview && <span className={styles.pdfPagePreview}>{preview}</span>}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </details>
+                  </li>
+                );
+              })}
+            </ul>
+            <p>이 문서 열기 요청은 이후 질문의 대화 맥락에 사용하지 않습니다.</p>
+          </div>
         ) : (
-          <div className={styles.markdownContent}>
+          <div className={`${styles.markdownContent}${Array.isArray(message.metadata?.document_choices) ? ` ${styles.documentChoices}` : ""}`}>
             <ReactMarkdown
               remarkPlugins={[[remarkGfm, { singleTilde: false }], remarkAnswerFormatting, remarkAnswerCallouts]}
               rehypePlugins={ladderAddresses && openAnswerSignal && Number.isFinite(Number(message.id)) ? [signalButtons(ladderAddresses)] : []}
