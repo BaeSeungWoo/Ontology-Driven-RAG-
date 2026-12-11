@@ -189,21 +189,44 @@ def evidence_page(candidate, asset_root, factory, catalog):
     return scores[0][1]
 
 
-def open_file(candidate, asset_root, factory, catalog):
+def pdf_details(name, asset_root, factory, catalog):
     import pymupdf
 
-    name, page = candidate["name"], candidate["page"]
     path = pdf_path(name, asset_root, factory, catalog)
     if path is None:
-        return {}, f"{name}의 원본 PDF 경로를 확인할 수 없습니다."
+        return None, 0, f"{name}의 원본 PDF 경로를 확인할 수 없습니다."
     try:
         with pymupdf.open(path) as pdf:
-            count = pdf.page_count
+            return path, pdf.page_count, None
     except (RuntimeError, OSError, ValueError):
-        return {}, f"{name} 파일을 읽을 수 없습니다."
+        return None, 0, f"{name} 파일을 읽을 수 없습니다."
+
+
+def document_target(path, asset_root, page):
+    return {"document_name": path.name, "page": page, "asset_url": _asset_url(path, asset_root.resolve(), page)}
+
+
+def resolved_choices(options, asset_root, factory, catalog):
+    details = {}
+    choices = []
+    for option in options:
+        name, page = option["name"], option["page"]
+        if name not in details:
+            details[name] = pdf_details(name, asset_root, factory, catalog)
+        path, count, _ = details[name]
+        if path is not None and 1 <= page <= count:
+            choices.append({**option, "document": document_target(path, asset_root, page)})
+    return choices
+
+
+def open_file(candidate, asset_root, factory, catalog):
+    name, page = candidate["name"], candidate["page"]
+    path, count, error = pdf_details(name, asset_root, factory, catalog)
+    if error:
+        return {}, error
     if not 1 <= page <= count:
         return {}, f"{name}에서 열 수 있는 페이지는 1~{count}입니다."
-    doc = {"document_name": path.name, "page": page, "asset_url": _asset_url(path, asset_root.resolve(), page)}
+    doc = document_target(path, asset_root, page)
     return {"ui_action": {"type": "open_document", "document": doc}}, f"{name}의 {page}페이지를 표시합니다.\n\n{MEMORY_NOTICE}"
 
 
@@ -381,14 +404,25 @@ async def document_reply(service, request, machine, asset_root, read_history):
                 metadata["document_choices"] = selection_options
                 content += f"\n\n{SELECTION_NOTICE}"
             return metadata, content
+        options = await asyncio.to_thread(resolved_choices, options, asset_root, service.config.id, catalog)
+        if not options:
+            return {}, "선택할 수 있는 원본 PDF 또는 페이지를 확인하지 못했습니다."
+        controller = groups.get("controller", []) if isinstance(groups, dict) else []
+        descriptions = {doc.get("filename"): doc["description"].strip() for doc in controller or []
+                        if isinstance(doc, dict) and isinstance(doc.get("description"), str)}
         items = []
         has_excerpts = any(c["excerpt"] for c in options)
         previous_name = None
         for i, c in enumerate(options, 1):
             prefix = f"{i}. "
             heading = f"{c['page']}페이지"
+            if catalog[c["name"]] == "controller" and (description := descriptions.get(c["name"])):
+                c["description"] = description
             if c["name"] != previous_name:
-                heading = f"{c['name'].translate(MARKDOWN_ESCAPE)} · {heading}"
+                label = c["name"]
+                if c.get("description"):
+                    label += f" - {c['description']}"
+                heading = f"{label.translate(MARKDOWN_ESCAPE)} · {heading}"
             previous_name = c["name"]
             item = f"{prefix}**{heading}**" if has_excerpts else f"{prefix}{heading}"
             excerpt = c["excerpt"]
@@ -398,9 +432,9 @@ async def document_reply(service, request, machine, asset_root, read_history):
                     preview += "…"
                 item += f"\n\n{' ' * len(prefix)}> {preview}"
             items.append(item)
-        prompt = "열 페이지의 목록 번호를 골라 주세요." if topic else "열 문서의 번호를 골라 주세요."
+        prompt = "열려는 페이지를 눌러 주세요."
         list_text = ("\n\n" if has_excerpts else "\n").join(items)
-        return {"document_choices": options}, "\n\n".join((prompt, list_text, SELECTION_NOTICE, MEMORY_NOTICE))
+        return {"document_choices": options}, "\n\n".join((prompt, list_text, MEMORY_NOTICE))
     except Exception:
         logging.getLogger(__name__).exception("Document command could not be resolved")
         if opening.search(question) and re.search(r"문서|매뉴얼|도면|참조|참고|pdf|페이지|그거", question, re.I):
