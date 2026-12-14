@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from app.core.document_groups import DOCUMENT_GROUP_KEYWORDS
+from app.core.threeway_citation_sources import original_pdf_path, pdf_name_key, registered_pdf_sources, update_citation_pages
 from app.core.threeway_v2 import MODE as THREEWAY_MODE
 from app.routers.documentRouter import _asset_url, _first_page
 from pipeline.ingestion.machine_resolver import machine_documents
@@ -142,7 +143,8 @@ def from_chunk(metadata, excerpt, catalog, require_page=False):
     source = metadata.get("source_doc_name") or ""
     if not source or metadata.get("source_kind") in {"cms", "waff_knowledge"}:
         return None
-    names = [name for name in catalog if document_key(name) == document_key(source)]
+    key = pdf_name_key if metadata.get("source_pdf_path") else document_key
+    names = [name for name in catalog if key(name) == key(source)]
     if len(names) != 1:
         return None
     pages = metadata.get("pages")
@@ -150,10 +152,14 @@ def from_chunk(metadata, excerpt, catalog, require_page=False):
     number = _first_page(str(page or ""))
     if require_page and not number:
         return None
+    if metadata.get("page_verified") is False and not metadata.get("source_pdf_path"):
+        return None
     candidate = {"name": names[0], "page": number or 1,
                  "excerpt": " ".join((excerpt or "").removeprefix("passage: ").split())[:800]}
+    if selector := metadata.get("source_pdf_path"):
+        candidate["source_pdf_path"] = selector
     span = re.fullmatch(r"\s*(\d+)\s*[-–~]\s*(\d+)\s*", str(page or ""))
-    if span and int(span[2]) != number:
+    if span and int(span[2]) != number and "page_verified" not in metadata:
         candidate["end_page"] = int(span[2])
     return candidate
 
@@ -205,10 +211,11 @@ def evidence_page(candidate, asset_root, factory, catalog):
     return scores[0][1]
 
 
-def pdf_details(name, asset_root, factory, catalog):
+def pdf_details(name, asset_root, factory, catalog, selector=None):
     import pymupdf
 
-    path = pdf_path(name, asset_root, factory, catalog)
+    path = (original_pdf_path(asset_root, factory, selector, name) if selector is not None
+            else pdf_path(name, asset_root, factory, catalog))
     if path is None:
         return None, 0, f"{name}의 원본 PDF 경로를 확인할 수 없습니다."
     try:
@@ -227,9 +234,10 @@ def resolved_choices(options, asset_root, factory, catalog):
     choices = []
     for option in options:
         name, page = option["name"], option["page"]
-        if name not in details:
-            details[name] = pdf_details(name, asset_root, factory, catalog)
-        path, count, _ = details[name]
+        key = (name, option.get("source_pdf_path"))
+        if key not in details:
+            details[key] = pdf_details(name, asset_root, factory, catalog, key[1])
+        path, count, _ = details[key]
         if path is not None and 1 <= page <= count:
             choices.append({**option, "document": document_target(path, asset_root, page)})
     return choices
@@ -237,7 +245,7 @@ def resolved_choices(options, asset_root, factory, catalog):
 
 def open_file(candidate, asset_root, factory, catalog):
     name, page = candidate["name"], candidate["page"]
-    path, count, error = pdf_details(name, asset_root, factory, catalog)
+    path, count, error = pdf_details(name, asset_root, factory, catalog, candidate.get("source_pdf_path"))
     if error:
         return {}, error
     if not 1 <= page <= count:
@@ -325,18 +333,21 @@ async def document_reply(service, request, machine, asset_root, read_history):
             if intent.action == "citation":
                 if not citation:
                     return {}, ASK_DOCUMENT
-                refs = []
-                for row in reversed(answers):
-                    refs = cited(row, catalog)
-                    if any(c for _, c in refs):
-                        break
                 position = int(reference[1] or reference[2]) if reference else next(
                     (n for word, n in [("첫", 1), ("두", 2), ("세", 3)] if re.search(word + r"\s*번째", question)), None)
+                if selected and position is None:
+                    target = next((r for r in answers if r[0] == selected.message_id), None)
+                else:
+                    target = next((row for row in reversed(answers) if (refs := cited(row, catalog))
+                                   and (threeway or any(c for _, c in refs))), None)
+                if threeway and target:
+                    sources = registered_pdf_sources(asset_root, service.config.id, machine_info)
+                    await asyncio.to_thread(update_citation_pages, target[3], target[2], sources)
+                refs = cited(target, catalog) if target else []
                 if position is not None:
                     candidates = [refs[position - 1][1]] if 1 <= position <= len(refs) else []
                 elif selected:
-                    target = next((r for r in answers if r[0] == selected.message_id), None)
-                    candidates = [c for i, c in cited(target, catalog) if i == selected.chunk_index] if target else []
+                    candidates = [c for i, c in refs if i == selected.chunk_index]
                     if target and not candidates and threeway:
                         candidates = [from_chunk(c["metadata"], c.get("document"), catalog, require_page=True)
                                       for c in target[3].get("chunks", [])
@@ -428,7 +439,8 @@ async def document_reply(service, request, machine, asset_root, read_history):
                     target = await asyncio.to_thread(evidence_page, c, asset_root, service.config.id, catalog)
                     if target is None:
                         continue
-                c = {"name": c["name"], "page": target, "excerpt": c.get("excerpt", "")}
+                c = {"name": c["name"], "page": target, "excerpt": c.get("excerpt", ""),
+                     **({"source_pdf_path": c["source_pdf_path"]} if c.get("source_pdf_path") else {})}
                 unique.setdefault((c["name"], c["page"]), c)
         options = list(unique.values())
         if topic:

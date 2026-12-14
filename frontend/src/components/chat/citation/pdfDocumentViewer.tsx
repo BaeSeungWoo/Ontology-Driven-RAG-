@@ -8,10 +8,12 @@ import styles from "./citation.module.css";
 export type PdfDocumentViewerProps = {
   document: ResolvedDocument;
   pageLabel: string | null;
+  pageVerified?: boolean;
   chunkText: string;
   referenceLabel: string;
   onClose?: () => void;
   variant?: "modal" | "panel" | "embedded";
+  fitWidth?: boolean;
   isUpdating?: boolean;
   answerEvidenceText?: string;
 };
@@ -96,10 +98,12 @@ function toHighlightRect(
 export default function PdfDocumentViewer({
   document,
   pageLabel,
+  pageVerified,
   chunkText,
   referenceLabel,
   onClose,
   variant = "modal",
+  fitWidth = false,
   isUpdating = false,
   answerEvidenceText,
 }: PdfDocumentViewerProps) {
@@ -110,6 +114,8 @@ export default function PdfDocumentViewer({
   const [highlightRects, setHighlightRects] = useState<HighlightRect[]>([]);
   const hasAnswerContext = answerEvidenceText !== undefined;
   const showLoading = isLoading || isUpdating;
+  const pdfUrl = getPdfUrl(document.asset_url);
+  const requestedPage = getPageNumber(document);
 
   useEffect(() => {
     let isMounted = true;
@@ -130,12 +136,12 @@ export default function PdfDocumentViewer({
         ).toString();
 
         loadingTask = pdfjs.getDocument({
-          url: getPdfUrl(document.asset_url),
+          url: pdfUrl,
         });
         const pdf = await loadingTask.promise;
         loadedPdf = pdf;
         if (!isMounted) { await pdf.destroy?.(); return; }
-        const pageNumber = Math.min(getPageNumber(document), pdf.numPages);
+        const pageNumber = Math.min(requestedPage, pdf.numPages);
         const page = await pdf.getPage(pageNumber);
         const viewport = page.getViewport({ scale: 1.35 });
         const canvas = canvasRef.current;
@@ -147,8 +153,8 @@ export default function PdfDocumentViewer({
         const pixelRatio = window.devicePixelRatio || 1;
         canvas.width = Math.floor(viewport.width * pixelRatio);
         canvas.height = Math.floor(viewport.height * pixelRatio);
-        canvas.style.width = `${viewport.width}px`;
-        canvas.style.height = `${viewport.height}px`;
+        canvas.style.width = fitWidth ? "100%" : `${viewport.width}px`;
+        canvas.style.height = fitWidth ? "auto" : `${viewport.height}px`;
         context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 
         setPageSize({ width: viewport.width, height: viewport.height });
@@ -157,7 +163,7 @@ export default function PdfDocumentViewer({
         await renderTask.promise;
 
         // Electrical drawings are shown without automatic location highlights.
-        if (hasAnswerContext) return;
+        if (hasAnswerContext || pageVerified === false) return;
 
         const textContent = await page.getTextContent();
         const textItems = textContent.items as TextItemLike[];
@@ -189,7 +195,7 @@ export default function PdfDocumentViewer({
         void loadedPdf.destroy().catch(() => {});
       }
     };
-  }, [chunkText, document.asset_url, document.page, hasAnswerContext]);
+  }, [chunkText, pdfUrl, requestedPage, pageVerified, hasAnswerContext, fitWidth]);
 
   const content = (
     <div
@@ -202,6 +208,7 @@ export default function PdfDocumentViewer({
         <div className={styles.pdfModalTitleBlock}>
           <strong>{document.document_name}</strong>
           <span>{pageLabel ?? "페이지 정보 없음"}</span>
+          {pageVerified === false && <span>색인에 기록된 페이지입니다. 근거 원문의 위치는 확인되지 않았습니다.</span>}
         </div>
         <div className={styles.pdfModalActions}>
           <a
@@ -243,7 +250,8 @@ export default function PdfDocumentViewer({
         ) : (
           <div
             className={styles.pdfCanvasWrap}
-            style={{ width: pageSize.width || undefined, height: pageSize.height || undefined,
+            style={{ width: pageSize.width || undefined, height: fitWidth ? "auto" : pageSize.height || undefined,
+              maxWidth: fitWidth ? "100%" : undefined,
               ...(hasAnswerContext ? { flexShrink: 0, marginInline: "auto" } : {}) }}
           >
             <canvas ref={canvasRef} className={styles.pdfCanvas} />
@@ -253,10 +261,10 @@ export default function PdfDocumentViewer({
                   key={`${rect.left}-${rect.top}-${index}`}
                   className={styles.pdfHighlightMark}
                   style={{
-                    left: rect.left,
-                    top: rect.top,
-                    width: rect.width,
-                    height: rect.height,
+                    left: fitWidth ? `${100 * rect.left / pageSize.width}%` : rect.left,
+                    top: fitWidth ? `${100 * rect.top / pageSize.height}%` : rect.top,
+                    width: fitWidth ? `${100 * rect.width / pageSize.width}%` : rect.width,
+                    height: fitWidth ? `${100 * rect.height / pageSize.height}%` : rect.height,
                   }}
                 />
               ))}

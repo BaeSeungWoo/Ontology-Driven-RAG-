@@ -120,9 +120,18 @@ export default function FigureExplanationProvider({ children }: { children: Reac
     setActiveId(id);
   }, []);
 
+  const latestPdfRequest = useRef(0);
   const openPdf = useCallback(async (request: CitationDocumentRequest, resolved?: ResolvedDocument) => {
-    const document = resolved ? { ...resolved, asset_url: toBackendUrl(resolved.asset_url) }
-      : await resolveDocument(request.sourceDocName, request.pageRange);
+    const sequence = ++latestPdfRequest.current;
+    let document: ResolvedDocument;
+    try {
+      document = resolved ? { ...resolved, asset_url: toBackendUrl(resolved.asset_url) }
+        : await resolveDocument(request.sourceDocName, request.pageRange, request.sourcePdfPath);
+    } catch (error) {
+      if (sequence === latestPdfRequest.current) throw error;
+      return;
+    }
+    if (sequence !== latestPdfRequest.current) return;
     const id = `pdf:${document.asset_url.split("#")[0]}`;
     const label = `${document.document_name} · ${request.pageLabel ?? "PDF"}`;
     const entry: SavedPdf = { ...request, kind: "pdf", document, id, label };

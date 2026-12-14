@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import Image from "next/image";
 import ReactMarkdown from "react-markdown";
@@ -16,7 +16,7 @@ import type { AnswerMessage } from "@/types/chat";
 import LadderDiagrams from "./ladderDiagram";
 import AnswerFeedback from "./answerFeedback";
 import AssetPanel from "../assetPanel";
-import { getLadderChunks, getReferenceItems } from "../citation/citationUtils";
+import { getCitationDocumentRequest, getLadderChunks, getReferenceItems } from "../citation/citationUtils";
 import { SignalButton, signalButtons } from "../ladderAnswer";
 import { useLadderAnalysis, usePdfDocument } from "../figureExplanationProvider";
 
@@ -51,6 +51,7 @@ export default function AssistantMessageBubble({
   const normalizedText = message.text.trim();
   const { openAnswerSignal } = useLadderAnalysis();
   const openPdf = usePdfDocument();
+  const [citationOpenError, setCitationOpenError] = useState("");
   // 빈 답변 placeholder와 실제 스트리밍 중 상태를 분리해 spinner 유지 시간을 제어한다.
   const isPlaceholderLoading =
     normalizedText.length === 0 || normalizedText === "(응답 생성 중...)";
@@ -111,7 +112,7 @@ export default function AssistantMessageBubble({
     });
   };
 
-  const handleCitationClick = (
+  const handleCitationClick = async (
     event: React.MouseEvent<HTMLAnchorElement>,
     href?: string
   ) => {
@@ -120,7 +121,21 @@ export default function AssistantMessageBubble({
     event.preventDefault();
     event.stopPropagation();
     handleActivate();
-    onCitationSelect?.(message.id, Number(match[1]));
+    const chunkIndex = Number(match[1]);
+    onCitationSelect?.(message.id, chunkIndex);
+    if (!isThreeway) return;
+
+    setCitationOpenError("");
+    const request = getCitationDocumentRequest(
+      { content: message.text, metadata: message.metadata, llm_mode: message.llmMode },
+      { messageId: message.id, chunkIndex },
+    );
+    if (!request) return;
+    try {
+      await openPdf(request);
+    } catch {
+      setCitationOpenError(`${request.referenceLabel}의 PDF를 열 수 없습니다. 근거 카드에서 다시 시도해 주세요.`);
+    }
   };
 
   /**
@@ -304,6 +319,7 @@ export default function AssistantMessageBubble({
                       {...props}
                       href={href}
                       aria-label={isCitation ? `참조 ${children}` : undefined}
+                      title={isCitation && isThreeway ? "근거 카드와 PDF 원문 열기" : props.title}
                       className={
                         isCitation
                           ? `${styles.citationLink} ${
@@ -321,6 +337,7 @@ export default function AssistantMessageBubble({
             >
               {toCitationDisplayText(message.llmMode === "cms" ? formatCmsDateTime(message.text) : message.text, message.metadata)}
             </ReactMarkdown>
+            {citationOpenError && <p role="alert">{citationOpenError}</p>}
           </div>
         )}
         {!isThinking && !isInterrupted && (

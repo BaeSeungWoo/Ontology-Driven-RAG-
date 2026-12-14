@@ -1,11 +1,13 @@
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from typing import Literal
+import asyncio
 import json
 import traceback
 from fastapi.responses import StreamingResponse
 from app.core import answer_jobs
-from app.core.threeway_v2 import MODE as THREEWAY_MODE, add_controller_descriptions, controller_description_catalog
+from app.core.threeway_citation_sources import registered_pdf_sources, update_citation_pages
+from app.core.threeway_v2 import DATA, MODE as THREEWAY_MODE, add_controller_descriptions, controller_description_catalog
 from app.database import database
 from app.factories.config import get_factory_config
 from app.factories.machines import PROMPT_FACTORIES, load_machine_info, request_factory
@@ -313,9 +315,9 @@ def _threeway_evidence(row, metadata):
             and (metadata.get("ui_action") or {}).get("type") != "open_document")
 
 
-def _controller_catalog(client_request, machine_code):
+def _threeway_catalogs(client_request, machine_code):
     machine = load_machine_info(client_request).get(machine_code, {})
-    return controller_description_catalog(machine)
+    return controller_description_catalog(machine), registered_pdf_sources(DATA, request_factory(client_request), machine)
 
 
 @historyRouter.get("/sessions/{session_id}/answers/{message_id}")
@@ -330,7 +332,9 @@ async def watch_answer(session_id: int, message_id: int, client_request: Request
         raise HTTPException(404, "답변을 찾을 수 없습니다.")
     meta = json.loads(row[8] or "{}")
     if _threeway_evidence(row, meta):
-        add_controller_descriptions(meta, _controller_catalog(client_request, machine_code))
+        descriptions, sources = _threeway_catalogs(client_request, machine_code)
+        add_controller_descriptions(meta, descriptions)
+        await asyncio.to_thread(update_citation_pages, meta, row[3], sources)
     if document := meta.get("opened_document"):
         meta["ui_action"] = {"type": "open_document", "document": document}
     return {"message_id": message_id, "content": row[3], "metadata": meta,
@@ -354,7 +358,7 @@ def getMessages(req: GetMessagesRequest, client_request: Request):
     try:
         rows = database.getChatMessagesBySession(req.session_id)
         json_data = []
-        catalog = None
+        catalogs = None
         for row in rows:
             created_at = row[4].isoformat() if hasattr(row[4], "isoformat") else str(row[4])
             metadata_raw = row[8] if len(row) > 8 else None
@@ -369,10 +373,12 @@ def getMessages(req: GetMessagesRequest, client_request: Request):
             running = job and job.message_id == row[0]
             if running:
                 metadata = {**job.metadata, "generation_status": "running"}
-            if _threeway_evidence(row, metadata):
-                if catalog is None:
-                    catalog = _controller_catalog(client_request, machine_code)
-                add_controller_descriptions(metadata, catalog)
+            elif _threeway_evidence(row, metadata):
+                if catalogs is None:
+                    catalogs = _threeway_catalogs(client_request, machine_code)
+                descriptions, sources = catalogs
+                add_controller_descriptions(metadata, descriptions)
+                update_citation_pages(metadata, row[3], sources)
             json_data.append(
                 {
                     "message_id": row[0],

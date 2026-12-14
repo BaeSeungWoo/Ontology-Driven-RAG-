@@ -8,12 +8,14 @@ export function toBackendUrl(path: string) {
 
 export async function resolveDocument(
   sourceDocName: string,
-  pageRange?: string | null
+  pageRange?: string | null,
+  sourcePdfPath?: string
 ): Promise<ResolvedDocument> {
   const response = await api.get<ResolvedDocument>("/api/documents/resolve", {
     headers: executionHeaders(),
     params: {
       source_doc_name: sourceDocName,
+      source_pdf_path: sourcePdfPath,
       page_range: pageRange || undefined,
     },
   });

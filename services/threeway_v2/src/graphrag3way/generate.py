@@ -36,6 +36,27 @@ SYSTEM_SINGLE = (
     "Answer using only the provided passages and tables. If the answer is not supported, "
     "say you cannot determine it. Cite source numbers in square brackets.")
 
+
+def split_relation_translations(raw: str, predicates: list[str]) -> tuple[str, dict[str, str]]:
+    """Only the draft goes into final synthesis; translations are graph metadata."""
+    draft, marker, appendix = raw.partition("<relations_ko>")
+    if not marker:
+        # Some models append the requested JSON on its own line but omit the tags.
+        plain_json = re.search(r"(?:^|\n)[ \t]*(?:```(?:json)?\s*)?(\{.*)$", raw, re.DOTALL)
+        if not plain_json or not any(json.dumps(key, ensure_ascii=False) in plain_json[1] for key in predicates):
+            return draft, {}
+        draft, appendix = raw[:plain_json.start()], plain_json[1]
+    payload = appendix.partition("</relations_ko>")[0].strip()
+    payload = payload.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    try:
+        translated = json.loads(payload)
+    except ValueError:
+        return draft, {}
+    if not isinstance(translated, dict):
+        return draft, {}
+    return draft, {key: value.strip() for key in predicates if isinstance(value := translated.get(key), str)
+                   and re.search("[가-힣]", value)}
+
 SYSTEM_FUSION = (
     "You are a FANUC CNC maintenance manual expert. You are given evidence from "
     "labelled retrievers:\n"
@@ -431,10 +452,20 @@ class Generator:
 
     #region I 검색
     def _integrated(self, question: str, top_k: int) -> list[dict]:
+        fact_sources = {}
+        hits = self._integrated_hits(question, top_k, fact_sources)
+        for hit in hits:
+            if hit["type"] == "passage":
+                hit["i_relations"] = [list(fact) for fact, sources in fact_sources.items() if hit["id"] in sources]
+        return hits
+
+    def _integrated_hits(self, question: str, top_k: int, fact_sources: dict) -> list[dict]:
         """[I]: knowledge-graph passages (cross-encoder) then tables (graph order, never cross-encoded)."""
+        # In order mode the passage pool is discarded. Only the integrated seed supplies evidence.
+        text_sources = None if settings.I_MERGE == "order" else fact_sources
         # 원래 질문으로 문단후보를 검색해 pool에 적재. BRANCHES[A] → mode = text
         # self.service.search : search.py → search() → mode = "text" → _search_text()
-        pool = self.service.search(question, top_k=max(settings.A_POOL, top_k), **BRANCHES["A"])
+        pool = self.service.search(question, top_k=max(settings.A_POOL, top_k), fact_sources=text_sources, **BRANCHES["A"])
         # 찾은 문단의 ID들을 seen에 적재
         seen = {it["id"] for it in pool}
 
@@ -442,13 +473,13 @@ class Generator:
             # 질문을 매뉴얼 검색에 맞는 표현으로 바꾸고, 같은 문단 검색을 한번 더 실행.
             # 기존 seen에 없는 문단만 pool에 추가하고 seen을 갱신
             pool += [it for it in self.service.search(self.search_query(question), top_k=max(settings.A_POOL, top_k),
-                                                      **BRANCHES["A"]) if it["id"] not in seen]
+                                                      fact_sources=text_sources, **BRANCHES["A"]) if it["id"] not in seen]
             seen = {it["id"] for it in pool}
 
         # ip : 문단 후보 / it_ : 표 후보
         # I_MERGE가 union, rrf, order 중 하나면 integrated_split()을 호출.
         # 문단과 표가 함께 연결된 그래프를 검색
-        ip, it_ = (self.service.integrated_split(question, settings.I_PPR_POOL, settings.I_PPR_POOL)
+        ip, it_ = (self.service.integrated_split(question, settings.I_PPR_POOL, settings.I_PPR_POOL, fact_sources=fact_sources)
                    if settings.I_MERGE in ("union", "rrf", "order") else ([], []))
 
         # I_MERGE가 order라면 ip + it_ 를 하나의 점수 순서로 정렬해 반환 / 문단과 표가 섞일 수 있음
@@ -603,13 +634,27 @@ class Generator:
             d1 = parse_labels(self.chat(SYSTEM_FUSION_V3, f"{ctx}\n\nQuestion: {question}\n\nAnswer:").strip(),
                               "VMID")["answer_clean"]
         
-        d2 = ""
+        d2, translations = "", {}
         # [I]에 검색결과가 있을 때만 두번 째 초안을 작성
         if branches.get("I"):                     
             blocks = fit([render(it, i) for i, it in enumerate(branches["I"], 1)])
+            prompt = f"Question: {question}\n\nSources:\n" + "\n\n".join(blocks)
+            system = SYSTEM_SINGLE
+            predicates = []
+            if prepare_citations is not None:
+                predicates = sorted({predicate for hit in branches["I"] if hit["type"] == "passage"
+                                     for _, predicate, _ in hit.get("i_relations", ())
+                                     if any(ch.isalpha() and not "가" <= ch <= "힣" for ch in predicate)})
+            if predicates:
+                system += (" After the draft append <relations_ko> followed by a single JSON object and </relations_ko>. "
+                           "Copy each supplied relation label exactly as a key. Translate its meaning from subject "
+                           "to object into a short Korean predicate as the value. Keep translations out of the draft.")
+                prompt += "\n\nRelation labels: " + json.dumps(predicates, ensure_ascii=False)
             with timing.stage("G.integrated"):
-                d2 = NUM_CITE.sub("", self.chat(SYSTEM_SINGLE, f"Question: {question}\n\nSources:\n"
-                                                + "\n\n".join(blocks))).strip()
+                raw = self.chat(system, prompt)
+            if predicates:
+                raw, translations = split_relation_translations(raw, predicates)
+            d2 = NUM_CITE.sub("", raw).strip()
         # ID_HOP 설정이 켜져 있으면 부품/항목 번호로 추가 검색을 시작하고 걸린시간을 측정
         if settings.ID_HOP:
             _progress(emit, "extra_search", "부품과 항목 번호의 추가 근거를 찾는 중")
@@ -667,7 +712,7 @@ class Generator:
 
         # _result_vmi로 최종결과를 조립해 반환
         return self._result_vmi(question, f"fusion_draft:{use}", branches, answer=final,
-                                answer_clean=clean or final, used_sources=[],
-                                drafts={"fusion": d1, "integrated": d2})
+                                answer_clean=clean or final, used_sources=[], drafts={"fusion": d1, "integrated": d2},
+                                **({"relation_translations": translations} if translations else {}))
 
     #endregion

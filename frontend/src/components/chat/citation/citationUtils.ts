@@ -1,6 +1,13 @@
 import type { ChatChunk, ChatMetadata, MessageItem } from "@/types/chatApi";
 import { electricalClaimText } from "./electricalEvidence";
 
+export function getControllerDescription(metadata: ChatMetadata | undefined, documentName: string) {
+  const description = metadata?.controller_descriptions?.[documentName];
+  return typeof description === "string"
+    ? description.replace(/\s*\([A-Z]+-?\d[\w/-]*,\s*(?:국문|영문|일문)\)\s*$/i, "")
+    : "";
+}
+
 export function getLadderChunks(metadata?: ChatMetadata) {
   const chunks = metadata?.chunks?.length ? metadata.chunks : metadata?.used_chunks ?? [];
   return chunks.filter(chunk => chunk.metadata.ladder_diagram)
@@ -15,6 +22,8 @@ export type SelectedCitation = {
 export type CitationDocumentRequest = {
   documentKey: string;
   sourceDocName: string;
+  sourcePdfPath?: string;
+  pageVerified?: boolean;
   pageRange: string | null;
   pageLabel: string | null;
   chunkText: string;
@@ -56,16 +65,9 @@ export function getSelectedMessage(
   );
 }
 
-export function getSelectedChunk(
-  messages: MessageItem[],
-  selectedCitation?: SelectedCitation
-): ChatChunk | undefined {
-  const message = getSelectedMessage(messages, selectedCitation);
-  const chunks = message?.metadata?.chunks?.length
-    ? message.metadata.chunks
-    : message?.metadata?.used_chunks ?? [];
-  return chunks.find((chunk) => chunk.index === selectedCitation?.chunkIndex)
-    ?? message?.metadata?.used_chunks?.find((chunk) => chunk.index === selectedCitation?.chunkIndex);
+export function getChunkByIndex(metadata: ChatMetadata | undefined, index?: number): ChatChunk | undefined {
+  return metadata?.chunks?.find(chunk => chunk.index === index)
+    ?? metadata?.used_chunks?.find(chunk => chunk.index === index);
 }
 
 export function getReferenceLabelMap(answerText = "") {
@@ -158,47 +160,52 @@ export function getChunkPageRange(chunk?: ChatChunk): string | null {
 }
 
 export function getChunkPageLabel(chunk?: ChatChunk): string | null {
-  return toPageLabel(getChunkPageRange(chunk));
+  const label = toPageLabel(getChunkPageRange(chunk));
+  return label && chunk?.metadata.page_verified === false ? `색인 ${label}` : label;
+}
+
+export function hasUnidentifiedPdf(chunk?: ChatChunk): boolean {
+  return chunk?.metadata.page_verified === false && !chunk.metadata.source_pdf_path?.trim();
 }
 
 export function getCitationDocumentRequest(
-  messages: MessageItem[],
-  selectedCitation?: SelectedCitation,
-  activeAssistantMessageId?: string | null
+  message: Pick<MessageItem, "content" | "metadata" | "llm_mode"> | undefined,
+  selectedCitation?: SelectedCitation
 ): CitationDocumentRequest | null {
-  if (!selectedCitation) return null;
+  if (!message || !selectedCitation) return null;
 
-  const activeMessage = getActiveMessage(messages, activeAssistantMessageId);
-  const selectedMessage = getSelectedMessage(messages, selectedCitation);
-  const selectedChunk = getSelectedChunk(messages, selectedCitation);
+  const selectedChunk = getChunkByIndex(message.metadata, selectedCitation.chunkIndex);
   if (selectedChunk?.metadata?.source_kind === "cms" || selectedChunk?.metadata?.source_kind === "waff_knowledge") return null;
   const sourceDocName =
     typeof selectedChunk?.metadata?.source_doc_name === "string"
       ? selectedChunk.metadata.source_doc_name
       : null;
 
-  if (!selectedChunk || !sourceDocName) return null;
+  if (!selectedChunk || !sourceDocName || hasUnidentifiedPdf(selectedChunk)) return null;
 
   const extension = sourceDocName.trim().match(/\.([a-z0-9]+)$/i)?.[1];
-  if (extension && extension.toLowerCase() !== "pdf") return null;
+  // The 3way worker stores the PDF stem, which may itself end in ".02" or ".rev".
+  if (selectedChunk.metadata.source_kind !== "threeway" && extension && extension.toLowerCase() !== "pdf") return null;
 
   const pageRange = getChunkPageRange(selectedChunk);
-  const referenceLabelMap = new Map(getMessageReferenceItems(selectedMessage ?? activeMessage).map((item) => [item.chunkIndex, item.label]));
+  const referenceLabelMap = new Map(getMessageReferenceItems(message).map((item) => [item.chunkIndex, item.label]));
   const referenceLabel = referenceLabelMap.has(selectedCitation.chunkIndex)
     ? `참조${referenceLabelMap.get(selectedCitation.chunkIndex)}`
-    : selectedChunk.metadata.source_kind === "threeway" || selectedMessage?.llm_mode === "3wayVer2"
+    : selectedChunk.metadata.source_kind === "threeway" || message.llm_mode === "3wayVer2"
       ? "참고 근거" : `참조${selectedCitation.chunkIndex}`;
 
   return {
     documentKey: `${selectedCitation.messageId}:${selectedCitation.chunkIndex}:${sourceDocName}:${pageRange ?? ""}`,
     sourceDocName,
+    sourcePdfPath: selectedChunk.metadata.source_pdf_path,
+    pageVerified: selectedChunk.metadata.page_verified,
     pageRange,
     pageLabel: getChunkPageLabel(selectedChunk),
     chunkText: selectedChunk.document,
     referenceLabel,
     ...(selectedChunk.metadata.source_kind === "electrical" ? {
       answerEvidenceText: electricalClaimText(
-        selectedMessage?.content ?? "", selectedChunk.index
+        message.content, selectedChunk.index
       ),
     } : {}),
   };
