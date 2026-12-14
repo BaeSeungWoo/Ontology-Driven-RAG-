@@ -10,7 +10,7 @@ export type ChatChunk = {
   retrieval_rank?: number;
   threeway_branch?: ThreewayBranch;
   document: string;
-  metadata: Record<string, unknown> & { ladder_diagram?: LadderDiagram };
+  metadata: Record<string, unknown> & { ladder_diagram?: LadderDiagram; source_pdf_path?: string; page_verified?: boolean };
   distance: number | null;
   similarity?: number | null;
   bm25_score?: number | null;
@@ -24,6 +24,13 @@ export type ChatMetadata = Record<string, unknown> & {
   document_choices?: DocumentChoice[];
   ui_action?: { type: "open_document"; document: ResolvedDocument };
   threeway_phase?: "loading_index" | "answering";
+  threeway_i_relations?: {
+    subject: string;
+    predicate: string;
+    predicate_ko?: string;
+    object: string;
+    chunk_indices: number[];
+  }[];
   progress_history?: { message: string; detail?: string; at: number; stage?: string; elapsed_ms?: number }[];
   progress_started_at?: number;
   progress_updated_at?: number;

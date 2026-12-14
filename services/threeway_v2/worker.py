@@ -135,6 +135,7 @@ def answer(data_root, question, emit=None):
     engine = generator(data_root)
     set_scope(engine, None)
     items = []
+    relation_chunks = {}
 
     def prepare_citations(branches):
         mapped = {}
@@ -149,6 +150,9 @@ def answer(data_root, question, emit=None):
                 index = len(items) + 1
                 items.append({**evidence, "index": index})
                 mapped[branch].append({**hit, "citation_index": index})
+                if branch == "I" and hit["type"] == "passage":
+                    for triple in hit.get("i_relations", ()):
+                        relation_chunks.setdefault(tuple(triple), set()).add(index)
         return mapped
 
     result = engine.fusion_draft_vmi(question, top_k=5, emit=emit, prepare_citations=prepare_citations)
@@ -157,8 +161,17 @@ def answer(data_root, question, emit=None):
     if not result["answer"].strip():
         raise ValueError("3way에서 빈 답변을 반환했습니다.")
 
+    translations = result.get("relation_translations", {})
+    relations = []
+    for (subject, predicate, obj), indices in relation_chunks.items():
+        relation = {"subject": subject, "predicate": predicate, "object": obj, "chunk_indices": sorted(indices)}
+        if predicate in translations:
+            relation["predicate_ko"] = translations[predicate]
+        relations.append(relation)
+
     # 최종 답변, 검색 건수, PDF근거, 출처 순서를 묶어 main()으로 반환
     return {"answer": result["answer"], "mode": result["mode"], "retrieved": result["retrieved"], "items": items,
+            "threeway_i_relations": relations,
             "source_order": [[item["branch"], item["type"], item["id"]] for item in result["sources"]]}
 
 

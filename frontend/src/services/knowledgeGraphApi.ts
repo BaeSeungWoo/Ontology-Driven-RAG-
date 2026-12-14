@@ -4,7 +4,7 @@ import { streamExplanation, type Explanation } from "@/services/explanationApi";
 import type { ManualSource } from "./explanationApi";
 
 export type GraphNode = {
-  id: string; kind: "query" | "entity" | "passage" | "table"; label: string; content: string;
+  id: string; kind: "query" | "document" | "entity" | "passage" | "table"; label: string; content: string;
   document?: string; pages?: string; caption?: string; rows?: ManualSource["rows"];
   dense?: boolean; ppr?: boolean; fact?: boolean; final?: boolean;
   dense_rank?: number; ppr_rank?: number; cosine?: number; ppr_score?: number;
@@ -12,7 +12,7 @@ export type GraphNode = {
 
 export type GraphEdge = {
   id: string; source: string; target: string; kind: string; label?: string; cosine?: number;
-  sources?: { document: string; pages: string }[];
+  labelKo?: string; sources?: { document: string; pages: string }[];
 };
 
 export type GraphDataset = {
@@ -33,6 +33,13 @@ export async function getKnowledgeGraph(messageId: number, signal: AbortSignal) 
     message_id: messageId,
   }, { signal, baseURL: process.env.NEXT_PUBLIC_GRAPH_API_URL ?? API_BASE_URL });
   return response.data;
+}
+
+export async function translateGraphRelations(messageId: number, relationIndices: number[]) {
+  const response = await api.post<{ translations: Record<string, string> }>("/api/knowledge-graph/relation-translations", {
+    message_id: messageId, relation_indices: relationIndices,
+  }, { baseURL: process.env.NEXT_PUBLIC_GRAPH_API_URL ?? API_BASE_URL });
+  return new Map(Object.entries(response.data.translations));
 }
 
 export function streamKnowledgeGraphAnswer(

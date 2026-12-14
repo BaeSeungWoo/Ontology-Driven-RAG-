@@ -10,11 +10,11 @@ import re
 import subprocess
 import sys
 from time import monotonic
-import unicodedata
 
 from fastapi import HTTPException
 import psutil
 
+from app.core.threeway_citation_sources import pdf_name_key, registered_pdf_sources, update_citation_pages
 from app.core.threeway_worker_pool import GIB, WorkerPool
 from app.factories.config import CONFIGS
 from app.factories.machines import load_machine_info
@@ -31,10 +31,6 @@ log = logging.getLogger(__name__)
 _pool: WorkerPool | None = None
 
 
-def _pdf_name_key(name: str) -> str:
-    return unicodedata.normalize("NFC", name.strip()).casefold().removesuffix(".pdf")
-
-
 def controller_description_catalog(machine):
     groups = machine.get("document")
     if not isinstance(groups, dict):
@@ -45,7 +41,7 @@ def controller_description_catalog(machine):
             continue
         name, description = entry.get("filename"), entry.get("description")
         if isinstance(name, str) and name.strip() and isinstance(description, str) and description.strip():
-            descriptions.setdefault(_pdf_name_key(name), set()).add(description.strip())
+            descriptions.setdefault(pdf_name_key(name), set()).add(description.strip())
     return {name: next(iter(values)) for name, values in descriptions.items() if len(values) == 1}
 
 
@@ -55,7 +51,7 @@ def add_controller_descriptions(metadata, catalog):
         for chunk in metadata.get(group) or []:
             source = chunk.get("metadata") if isinstance(chunk, dict) else None
             name = source.get("source_doc_name") if isinstance(source, dict) else None
-            if isinstance(name, str) and (description := catalog.get(_pdf_name_key(name))):
+            if isinstance(name, str) and (description := catalog.get(pdf_name_key(name))):
                 matched[name] = description
     if matched:
         metadata["controller_descriptions"] = matched
@@ -205,13 +201,7 @@ async def worker_events(operation, *, factory_id: str, machine_code: str, **payl
                 completed = True
                 if event["type"] == "error":
                     raise HTTPException(502, event["data"])
-                if operation in {"answer", "stream"}:
-                    result = event["data"]
-                    metadata = answer_metadata(result)
-                    add_controller_descriptions(metadata, controller_description_catalog(machine))
-                    event["data"] = {"answer": result["answer"], "metadata": metadata}
-                yield event
-                return
+                break
             if event["type"] == "progress" and operation == "stream":
                 yield event
             elif event["type"] in {"token", "replace"}:
@@ -225,6 +215,14 @@ async def worker_events(operation, *, factory_id: str, machine_code: str, **payl
         raise HTTPException(503, "로컬 3way 작업 프로세스와 통신하지 못했습니다.") from exc
     finally:
         pool.release(bundle, worker, reusable=completed)
+    if operation in {"answer", "stream"}:
+        result = event["data"]
+        metadata = answer_metadata(result)
+        add_controller_descriptions(metadata, controller_description_catalog(machine))
+        sources = registered_pdf_sources(DATA, factory_id, machine)
+        await asyncio.to_thread(update_citation_pages, metadata, result["answer"], sources)
+        event["data"] = {"answer": result["answer"], "metadata": metadata}
+    yield event
 
 
 async def invoke(operation, **payload):
@@ -246,9 +244,12 @@ def answer_metadata(result):
         for item in result["items"]
     ]
     used = {int(i) for i in re.findall(r"\[chunk:(\d+)\]", result["answer"], re.I)}
-    return {"chunks": chunks, "used_chunks": [chunk for chunk in chunks if chunk["index"] in used],
-            "images": [], "tables": [], "threeway_retrieved": result["retrieved"],
-            "threeway_source_order": result["source_order"]}
+    metadata = {"chunks": chunks, "used_chunks": [chunk for chunk in chunks if chunk["index"] in used],
+                "images": [], "tables": [], "threeway_retrieved": result["retrieved"],
+                "threeway_source_order": result["source_order"]}
+    if "threeway_i_relations" in result:
+        metadata["threeway_i_relations"] = result["threeway_i_relations"]
+    return metadata
 
 
 async def answer_threeway_v2(question, *, factory_id: str, machine_code: str):

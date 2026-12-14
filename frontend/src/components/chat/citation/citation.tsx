@@ -6,15 +6,18 @@ import LadderSignalOverlay from "./ladderSignalOverlay";
 import { toCitationDisplayText } from "../answer/citationText";
 import { formatCmsDateTime } from "@/utils/formatCmsDateTime";
 import KnowledgeGraphPanel from "./knowledgeGraphPanel";
+import ThreewayEvidenceGraph from "./threewayEvidenceGraph";
 import CmsEvidence, { getAlarmManualDescription, getAlarmManualDefinition, parseCmsEvidence } from "./cmsEvidence";
 import {
   getActiveMessage,
   getLadderChunks,
   getCitationDocumentRequest,
   getChunkPageLabel,
+  getControllerDescription,
   getDisplayedAssetChunks,
   getMessageReferenceItems,
-  getSelectedChunk,
+  getChunkByIndex,
+  hasUnidentifiedPdf,
   getSelectedMessage,
   type CitationDocumentRequest,
   type SelectedCitation,
@@ -29,7 +32,6 @@ const branchNames: Record<ThreewayBranch, string> = {
   D: "부품·항목 번호 추가 검색",
 };
 const referenceGroups = ["I", "V", "M", "D", "unknown"] as const;
-const controllerDocumentLanguageSuffix = /\s*\([A-Z]+-?\d[\w/-]*,\s*(?:국문|영문|일문)\)\s*$/i;
 
 function evidenceBranch(chunk?: ChatChunk) {
   const branch = chunk?.threeway_branch;
@@ -85,7 +87,7 @@ export default function Citation({
   const ladderChunks = useMemo(() => getLadderChunks(activeMetadata), [activeMetadata]);
   const selectedMessage = getSelectedMessage(messages, selectedCitation);
   const threewaySelection = selectedMessage?.llm_mode === "3wayVer2" ? selectedCitation : null;
-  const selectedChunk = getSelectedChunk(messages, selectedCitation);
+  const selectedChunk = getChunkByIndex(selectedMessage?.metadata, selectedCitation?.chunkIndex);
   const selectedAlarmCode = selectedChunk?.metadata?.source_kind === "cms"
     ? parseCmsEvidence(selectedChunk.document)?.code : null;
   const selectedChunks = selectedMessage?.metadata?.chunks?.length
@@ -133,11 +135,7 @@ export default function Citation({
   const selectedLinkedAssets = selectedChunk && (selectedChunk.metadata.source_kind === "paddleocr" || Array.isArray(selectedChunk.metadata.related_assets))
     ? getDisplayedAssetChunks(selectedMessage?.metadata, selectedMessage?.content).filter(chunk => chunk.index === selectedChunk.index)
     : [];
-  const selectedDocumentRequest = getCitationDocumentRequest(
-    messages,
-    selectedCitation,
-    activeAssistantMessageId
-  );
+  const selectedDocumentRequest = getCitationDocumentRequest(selectedMessage, selectedCitation);
 
   useEffect(() => {
     setDocumentError(null);
@@ -320,15 +318,7 @@ export default function Citation({
               onClose={() => setLadderSignalMessageId(null)}
             />}
           </>}
-          {activeTab === "지식그래프" ? <KnowledgeGraphPanel
-            key={activeMessage?.message_id ?? "new-question"}
-            messageId={isNewQuestion ? undefined : activeMessage?.message_id}
-            originalAnswer={activeMessage ? toCitationDisplayText(
-              activeMessage.llm_mode === "cms" ? formatCmsDateTime(activeMessage.content) : activeMessage.content,
-              activeMessage.metadata ?? undefined,
-            ) : ""}
-            isGenerating={isActiveMessageGenerating}
-          /> : !showThreewayEvidence && visibleCards.length === 0 && otherChunks.length === 0 && <div className={styles.emptyEvidence} role="status">
+          {activeTab === "지식그래프" ? renderKnowledgeGraph() : !showThreewayEvidence && visibleCards.length === 0 && otherChunks.length === 0 && <div className={styles.emptyEvidence} role="status">
             <EmptyIcon size={50} strokeWidth={1.6} aria-hidden="true" />
             <h3>{isNewQuestion ? "답변의 근거가 모이는 곳" : `${activeTab}가 없습니다`}</h3>
             <p>{isLoading ? "답변과 관련된 근거를 확인하고 있어요." : isNewQuestion ? <>
@@ -364,14 +354,33 @@ export default function Citation({
     </div>
   );
 
+  function renderKnowledgeGraph() {
+    if (activeMessage?.llm_mode === "3wayVer2") {
+      const messageId = String(activeMessage.message_id);
+      const question = messages.slice(0, messages.indexOf(activeMessage)).findLast(
+        message => message.role === "user" && message.session_id === activeMessage.session_id
+      );
+      return <ThreewayEvidenceGraph key={messageId} message={activeMessage} question={question?.content ?? ""}
+        isGenerating={isActiveMessageGenerating} />;
+    }
+    return <KnowledgeGraphPanel
+      key={activeMessage?.message_id ?? "new-question"}
+      messageId={isNewQuestion ? undefined : activeMessage?.message_id}
+      originalAnswer={activeMessage ? toCitationDisplayText(
+        activeMessage.llm_mode === "cms" ? formatCmsDateTime(activeMessage.content) : activeMessage.content,
+        activeMessage.metadata ?? undefined,
+      ) : ""}
+      isGenerating={isActiveMessageGenerating}
+    />;
+  }
+
   function renderReferenceCard(chunkIndex: number, chunk?: ChatChunk, label?: number) {
     if (!activeMessage) return null;
     const messageId = String(activeMessage.message_id);
     const isExpanded = selectedCitation?.messageId === messageId && selectedCitation.chunkIndex === chunkIndex && isDetailOpen;
     const isThreewayCitation = showThreewayEvidence && label !== undefined;
     const sourceDocName = documentName(chunk);
-    const description = isThreewayCitation ? activeMetadata?.controller_descriptions?.[sourceDocName] : undefined;
-    const displayDescription = typeof description === "string" ? description.replace(controllerDocumentLanguageSuffix, "") : "";
+    const displayDescription = isThreewayCitation ? getControllerDescription(activeMetadata, sourceDocName) : "";
     const documentTitle = <strong className={`${styles.referenceCardDocument} ${isThreewayCitation ? styles.citedDocumentName : ""}`}
       title={isThreewayCitation ? sourceDocName : undefined}>
       {sourceDocName}
@@ -409,6 +418,9 @@ export default function Citation({
             {documentTitle}
             <small className={styles.controllerDescription} title={displayDescription}>{displayDescription}</small>
           </span> : documentTitle}
+          {chunk?.metadata.page_verified === false && <small className={styles.referenceCardScore}>
+            {hasUnidentifiedPdf(chunk) ? "등록된 원본 PDF를 확인할 수 없습니다." : "원문 위치 미확인"}
+          </small>}
         </button>
         {isExpanded && referenceDetail}
       </article>

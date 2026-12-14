@@ -17,6 +17,17 @@ from .graph import minmax, ppr, transition_matrix, unit
 from .io import load_jsonl, load_script
 
 MODES = ("text", "table", "integrated")
+FactSources = dict[tuple[str, str, str], set[str]]
+
+
+def _fact_sources(hippo, facts) -> FactSources:
+    """Look up the indexed passages that supplied each selected relation."""
+    sources = {}
+    for fact in facts:
+        triple = tuple(fact)
+        if chunk_ids := hippo.proc_triples_to_docs.get(str(triple)):
+            sources[triple] = chunk_ids
+    return sources
 
 
 class SearchService:
@@ -47,7 +58,7 @@ class SearchService:
         self.embedder = embedding_client(self.manifest["embedding_model"]) if gpu is None else None
         self._hippo = None
         self._transition: dict[bool, tuple] = {}
-        self._seeds: dict[str, np.ndarray] = {}
+        self._seeds: dict[str, tuple[np.ndarray, FactSources]] = {}
         self.passage_scope = self.table_scope = None  # Boolean row masks for the active manual scope.
 
     # ------------------------------------------------------------------ HippoRAG
@@ -114,15 +125,16 @@ class SearchService:
         seed[self.table_offset:] = sim / sim.sum()
         return seed
 
-    def text_seed(self, question: str) -> np.ndarray:
+    def text_seed(self, question: str, *, fact_sources: FactSources | None = None) -> np.ndarray:
         """HippoRAG 2 start vector: fact-linked entities + passages x passage_weight (memoized per question)."""
-        if question in self._seeds:
-            return self._seeds[question]
-        seed = self._text_seed(question)
-        self._seeds = {question: seed}            # keep only the latest question
+        if question not in self._seeds:
+            self._seeds = {question: self._text_seed(question)}  # keep only the latest question
+        seed, sources = self._seeds[question]
+        if fact_sources is not None:
+            fact_sources.update(sources)
         return seed
 
-    def _text_seed(self, question: str) -> np.ndarray:
+    def _text_seed(self, question: str) -> tuple[np.ndarray, FactSources]:
         h = self.hippo()
         self._prepare_query(h, question)
         top_ids, facts, _ = h.rerank_facts(question, h.get_fact_scores(question))
@@ -139,15 +151,15 @@ class SearchService:
                 seed[self.entity_idx[p]] = v
         if float(seed.sum()) <= 0:
             raise ValueError("no positive HippoRAG seed score")
-        return seed / seed.sum()
+        return seed / seed.sum(), _fact_sources(h, facts)
 
     # ------------------------------------------------------------------ search
     def search(self, question: str, mode: str, top_k: int = 10,
-               seed_type: str | None = None) -> list[dict[str, Any]]:
+               seed_type: str | None = None, *, fact_sources: FactSources | None = None) -> list[dict[str, Any]]:
         if not question.strip() or top_k < 1:
             raise ValueError("empty question or non-positive top_k")
         if mode == "text":
-            return self._search_text(question, top_k)
+            return self._search_text(question, top_k, fact_sources=fact_sources)
         if mode not in MODES:
             raise ValueError(f"mode must be one of {MODES}")
 
@@ -159,7 +171,7 @@ class SearchService:
         br = "I" if integrated else "B" # br = "B"
         with timing.stage(f"{br}.seed"):
             # 질문 벡터와 각 표의 벡터를 비교해 질문과 비슷한 표에 더 큰 시작 점수를 줌
-            seed = self.text_seed(question) if seed_type == "text" else self.table_seed(question)
+            seed = self.text_seed(question, fact_sources=fact_sources) if seed_type == "text" else self.table_seed(question)
 
         # 처음 표 검색시에는 self._transition[False]에 그래프 전이 행렬을 저장
         transition = self._transition_for(integrated)
@@ -195,11 +207,11 @@ class SearchService:
             pos, sc = h.dense_passage_retrieval(question)
         return self._ranked_passages(pos, sc, top_k)
 
-    def integrated_split(self, question: str, kp: int, kt: int,
-                         seed_type: str = "text") -> tuple[list[dict], list[dict]]:
+    def integrated_split(self, question: str, kp: int, kt: int, seed_type: str = "text", *,
+                         fact_sources: FactSources | None = None) -> tuple[list[dict], list[dict]]:
         """One integrated-graph PPR (passages + tables), returned as (top kp passages, top kt tables)."""
         with timing.stage("I.seed"):
-            seed = self.text_seed(question) if seed_type == "text" else self.table_seed(question)
+            seed = self.text_seed(question, fact_sources=fact_sources) if seed_type == "text" else self.table_seed(question)
         transition = self._transition_for(True)
         with timing.stage("I.ppr"):
             scores = ppr(*transition, seed, self.damping_integrated)
@@ -213,7 +225,7 @@ class SearchService:
 
     # 질문과 벡터 유사도가 높은 사실을 최대 5개 찾고, 그중 답을 찾는데 도움이 되는 사실을 LLM으로 골라 그래프 검색에 넘겨줌.
     # '사실'은 매뉴얼에서 미리 추출해 인덱스에 저장한 (주어,관계,목적어) 형태의 정보
-    def _search_text(self, question: str, top_k: int) -> list[dict[str, Any]]:
+    def _search_text(self, question: str, top_k: int, *, fact_sources: FactSources | None = None) -> list[dict[str, Any]]:
         h = self.hippo()    # HippoRAG 객체를 로드 / linking_top_k = 5, 후보를 5개로 제한
         h.global_config.damping = settings.DAMP_TEXT    # 그래프에서 점수를 전파하는 알고리즘 PPR의 damping 설정을 지정        
         h.global_config.passage_node_weight = settings.PASSAGE_WEIGHT   # PPR의 시작 점수에 문단 벡터 유사도를 얼마나 반영할지 PASSAGE_WEIGHT를 설정
@@ -235,6 +247,8 @@ class SearchService:
                 pos, sc = h.graph_search_with_fact_entities(
                     query=question, link_top_k=5, query_fact_scores=fact_scores, top_k_facts=facts,
                     top_k_fact_indices=ids, passage_node_weight=settings.PASSAGE_WEIGHT)
+                if fact_sources is not None:
+                    fact_sources.update(_fact_sources(h, facts))
             else:
                 # 질문벡터와 문단벡터를 직접 비교
                 pos, sc = h.dense_passage_retrieval(question)
