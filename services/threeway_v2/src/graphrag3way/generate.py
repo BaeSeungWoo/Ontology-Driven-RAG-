@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import settings, timing
+from .backend import OutputLimit
 from .gpu import GPUInferenceError
 
 
@@ -203,7 +204,7 @@ def fit(blocks: list[str], budget: int | None = None) -> list[str]:
     budget = settings.SOURCE_CHARS if budget is None else budget
     if not blocks or sum(map(len, blocks)) <= budget:
         return blocks
-    share = max(400, budget // len(blocks))
+    share = max(100 if settings.ANSWER_TOKENS else 400, budget // len(blocks))
     return [b if len(b) <= share else b[:share] + f"\n… (잘림, 원본 {len(b)}자)" for b in blocks]
 
 
@@ -580,12 +581,13 @@ class Generator:
     # I,V,M 의 검색결과를 어떤형태로 LLM에 전달되는지 보여주는 함수
     # 경로별 가중치로 텍스트 분량을 배분.   V:M:I = 1:1:2, + D:1 
     # 기본 SOURCE_CHARS = 24000자
-    def context_vmi(self, branches: dict[str, list[dict]]) -> str:
+    def context_vmi(self, branches: dict[str, list[dict]], budget=None) -> str:
+        budget = settings.SOURCE_CHARS if budget is None else budget
         w = dict(zip("VMI", (float(x) for x in settings.VMI_WEIGHTS.split(","))), D=1.0)
         total = sum(w[k] for k in branches if branches.get(k)) or 1.0
         parts = [f"{HEADINGS_VMI[k]}\n" + "\n\n".join(
                      fit([render(it, i) for i, it in enumerate(branches[k], 1)],
-                         int(settings.SOURCE_CHARS * w[k] / total)))
+                         int(budget * w[k] / total)))
                  for k in "VMID" if branches.get(k)]
         return "\n\n".join(parts) if parts else "(no evidence retrieved)"
 
@@ -601,11 +603,42 @@ class Generator:
             raw = self.chat(SYSTEM_FUSION_V3, f"{self.context_vmi(branches)}\n\nQuestion: {question}\n\nAnswer:")
         return self._result_vmi(question, mode, branches, **parse_labels(raw, "VMID"))
 
-    def _final_vmi(self, prompt, emit, system):
-        if emit is None:
-            return self.chat(system, prompt).strip()
+    def _fit_prompt(self, system, build, budget):
+        # Rebuild only the evidence. Count the question, drafts and chat template each time.
+        previous = None
+        while True:
+            prompt = build(budget)
+            if not settings.ANSWER_TOKENS:
+                return prompt, budget
+            if prompt != previous:
+                count, window = self._chat.token_count(system, prompt)
+                if count + settings.ANSWER_TOKENS <= window:
+                    return prompt, budget
+                previous = prompt
+            if budget <= 100:
+                raise GPUInferenceError("질문과 초안이 모델의 입력 한도를 초과했습니다. 질문 범위를 좁혀 주세요.")
+            budget = budget * 3 // 4
+
+    def _vmi_answer(self, system, build, emit=None):
         if settings.ANSWER_NOTE:
             system = f"{system}\n{settings.ANSWER_NOTE}"
+        budget = settings.SOURCE_CHARS
+        for attempt in range(2):
+            prompt, budget = self._fit_prompt(system, build, budget)
+            try:
+                return self._final_vmi(prompt, emit, system)
+            except OutputLimit:
+                if attempt:
+                    raise
+                if emit is not None:
+                    emit("replace", "")
+                    _progress(emit, "revise", "길이 제한으로 근거를 줄여 다시 작성하는 중")
+                budget //= 2
+                system += "\nAnswer concisely, grouping related facts and avoiding repetition."
+
+    def _final_vmi(self, prompt, emit, system):
+        if emit is None:
+            return self._chat(system, prompt).strip()
         chunks = []
         from contextlib import closing
         with closing(self._chat.stream(system, prompt)) as stream:
@@ -626,19 +659,18 @@ class Generator:
 
         # 검색결과를 프롬프트에 넣을 문자열 ctx로 변환. [V], [M], [I] 섹션을 만들고, 설정된 분량에 맞춰 근거 텍스트를 정리
         _progress(emit, "draft", "검색한 근거로 답변 초안을 작성하는 중")
-        ctx = self.context_vmi(branches)
-
         # d1 : 첫번째 초안 / d2 : 두번째 초안
         # 첫번째 초안을 만드는데 걸리는 시간을 측정. timing.stage()는 시간을 재는 코드
         with timing.stage("G.fusion"):
-            d1 = parse_labels(self.chat(SYSTEM_FUSION_V3, f"{ctx}\n\nQuestion: {question}\n\nAnswer:").strip(),
-                              "VMID")["answer_clean"]
+            draft = self._vmi_answer(SYSTEM_FUSION_V3, lambda budget:
+                f"{self.context_vmi(branches, budget)}\n\nQuestion: {question}\n\nAnswer:")
+            d1 = parse_labels(draft, "VMID")["answer_clean"]
         
         d2, translations = "", {}
         # [I]에 검색결과가 있을 때만 두번 째 초안을 작성
         if branches.get("I"):                     
-            blocks = fit([render(it, i) for i, it in enumerate(branches["I"], 1)])
-            prompt = f"Question: {question}\n\nSources:\n" + "\n\n".join(blocks)
+            blocks = [render(it, i) for i, it in enumerate(branches["I"], 1)]
+            labels = ""
             system = SYSTEM_SINGLE
             predicates = []
             if prepare_citations is not None:
@@ -649,9 +681,10 @@ class Generator:
                 system += (" After the draft append <relations_ko> followed by a single JSON object and </relations_ko>. "
                            "Copy each supplied relation label exactly as a key. Translate its meaning from subject "
                            "to object into a short Korean predicate as the value. Keep translations out of the draft.")
-                prompt += "\n\nRelation labels: " + json.dumps(predicates, ensure_ascii=False)
+                labels = "\n\nRelation labels: " + json.dumps(predicates, ensure_ascii=False)
             with timing.stage("G.integrated"):
-                raw = self.chat(system, prompt)
+                raw = self._vmi_answer(system, lambda budget:
+                    f"Question: {question}\n\nSources:\n" + "\n\n".join(fit(blocks, budget)) + labels)
             if predicates:
                 raw, translations = split_relation_translations(raw, predicates)
             d2 = NUM_CITE.sub("", raw).strip()
@@ -669,22 +702,23 @@ class Generator:
                 branches = {**branches, "D": hop}
 
         system = SYSTEM_SYNTH_V3
+        evidence = branches
         if prepare_citations is not None:
             _progress(emit, "citations", "인용할 문서와 페이지를 연결하는 중")
             evidence = prepare_citations(branches)
-            ctx = self.context_vmi(evidence)
             valid_markers = {f"[chunk:{item['citation_index']}]" for hits in evidence.values() for item in hits}
             system += CITATION_INSTRUCTIONS
-        elif "D" in branches:
-            ctx = self.context_vmi(branches)
 
         # ctx, 질문, 초안1, 초안2를 합쳐 최종 답변용 프롬프트를 생성
         _progress(emit, "final_answer", "최종 답변을 작성하는 중")
-        user = f"{ctx}\n\nQuestion: {question}\n\n=== Draft 1 ===\n{d1}\n\n=== Draft 2 ===\n{d2 or '(none)'}"
+        def final_prompt(budget, note=""):
+            ctx = self.context_vmi(evidence, budget)
+            return (f"{ctx}\n\nQuestion: {question}\n\n=== Draft 1 ===\n{d1}\n\n=== Draft 2 ===\n"
+                    f"{d2 or '(none)'}{note}\n\nFinal answer:")
 
         with timing.stage("G.final"):
             # 최종 답변생성 final_vmi를 호출. 토큰을 모은 전체 문자열을 final에 적재
-            final = self._final_vmi(f"{user}\n\nFinal answer:", emit, system)
+            final = self._vmi_answer(system, final_prompt, emit)
         
         # 최종답변 검사
         if settings.ID_CHECK:
@@ -699,9 +733,9 @@ class Generator:
                         emit("replace", "")
 
                     # 기존 프롬프트에 문제가 된 번호와 "근거에 나온 번호만 사용하라"는 지시를 덧붙여 _final_vmi()를 한번 더 호출하여 결과 재생성
-                    final = self._final_vmi(f"{user}\n\nNote: a previous final answer gave {', '.join(bad)}, "
-                                            "which the manual does not contain. Use only numbers printed in "
-                                            "the evidence.\n\nFinal answer:", emit, system)
+                    note = (f"\n\nNote: a previous final answer gave {', '.join(bad)}, "
+                            "which the manual does not contain. Use only numbers printed in the evidence.")
+                    final = self._vmi_answer(system, lambda budget: final_prompt(budget, note), emit)
         if prepare_citations is not None:
             final = CHUNK_CITATION.sub(
                 lambda m: m[0].lower() if m[0].lower() in valid_markers else "", final).strip()

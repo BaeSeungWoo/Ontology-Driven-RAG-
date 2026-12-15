@@ -105,6 +105,7 @@ ANSWER_NOTE = _env("GRAPHRAG_ANSWER_NOTE", "")
 
 # Prompt budget in characters (fits a 16k-token llama.cpp context).
 SOURCE_CHARS = _env("GRAPHRAG_SOURCE_CHARS", 24000)
+ANSWER_TOKENS = _env("GRAPHRAG_ANSWER_TOKENS", 0)  # Enabled by the vLLM worker.
 
 # Table captioning during indexing.
 CAPTION_ATTEMPTS = _env("GRAPHRAG_CAPTION_ATTEMPTS", 4)

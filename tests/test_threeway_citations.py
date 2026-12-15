@@ -89,6 +89,11 @@ def test_final_citations_match_offered_pdf_pages(chat, streaming, monkeypatch):
     ]
     assert result["answer"] == "Display [chunk:2]. Speed [chunk:3]. Display [chunk:2]."
 
+    # The test bundle has no PDF files to verify the cited page hints against.
+    for chunk in metadata["used_chunks"]:
+        meta = chunk["metadata"]
+        meta.update(indexed_page_range=meta["page_range"], page_verified=False)
+
     machine = {"document": {"controller": [{"filename": "Manual B.PdF", "description": "Controller guide"}]}}
     load = Mock(return_value={"M005": machine, "M003": {}})
     monkeypatch.setattr(threeway_v2, "load_machine_info", load)
