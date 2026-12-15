@@ -145,7 +145,7 @@ CONFIGS: Dict[str, Config] = {
     "vllm_config": Config(id="vllm_config", llm=LLMConfig(
         provider="openai",
         model_name="Qwen3-VL",
-        base_url="http://127.0.0.1:8100/v1",
+        base_url="http://192.168.1.179:8100/v1",
         api_key="EMPTY",                    # vLLM 은 키를 검사하지 않지만 SDK 가 빈 값을 거부한다
         temperature=0,
         max_tokens=3072,                    # 서버 max_model_len 8192 = 프롬프트 + 응답
@@ -162,7 +162,7 @@ class FactoryConfig:
 
 FACTORY_CONFIGS: Dict[str, FactoryConfig] = {
     "yunam": FactoryConfig(
-        embedding=EmbeddingConfig(model="qwen3-embedding:8b", base_url="http://127.0.0.1:8101/v1", provider="openai"),
+        embedding=EmbeddingConfig(model="qwen3-embedding:8b", base_url="http://192.168.1.179:8101/v1", provider="openai"),
         vector_db=VectorDBConfig(
             stores={
                 "chroma": StorePathConfig(
@@ -197,7 +197,7 @@ FACTORY_CONFIGS: Dict[str, FactoryConfig] = {
     "yulkok": FactoryConfig(
         embedding=EmbeddingConfig(
             model="qwen3-embedding:8b",
-            base_url="http://127.0.0.1:8101/v1",
+            base_url="http://192.168.1.179:8101/v1",
             provider="openai",
         ),
         vector_db=VectorDBConfig(
@@ -232,7 +232,7 @@ FACTORY_CONFIGS: Dict[str, FactoryConfig] = {
         ),
     ),
     "poongsan": FactoryConfig(
-        embedding=EmbeddingConfig(model="qwen3-embedding:8b", base_url="http://127.0.0.1:8101/v1", provider="openai"),
+        embedding=EmbeddingConfig(model="qwen3-embedding:8b", base_url="http://192.168.1.179:8101/v1", provider="openai"),
         vector_db=VectorDBConfig(
             stores={
                 "chroma": StorePathConfig(

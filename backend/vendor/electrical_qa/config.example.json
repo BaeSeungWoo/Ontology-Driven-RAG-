@@ -5,7 +5,7 @@
   "output_dir": "results",
   "require_index_verified": true,
   "provider": "vllm",
-  "base_url": "http://127.0.0.1:8100/v1",
+  "base_url": "http://192.168.1.179:8100/v1",
   "model": "Qwen3-VL",
   "api_key_env": "OPENAI_API_KEY",
   "context_tokens": 8192,

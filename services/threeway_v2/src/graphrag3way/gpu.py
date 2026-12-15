@@ -14,7 +14,7 @@ class GPUInferenceError(RuntimeError):
 class GPUClient:
     def __init__(self):
         self.http = httpx.Client(
-            base_url=os.environ.get("THREEWAY_MERGE_URL", "http://127.0.0.1:8112"),
+            base_url=os.environ.get("THREEWAY_MERGE_URL", "http://192.168.1.179:8112"),
             timeout=httpx.Timeout(220, connect=5), trust_env=False,
         )
 
