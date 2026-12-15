@@ -9,6 +9,18 @@ import os
 from dataclasses import dataclass
 
 from . import settings, timing
+from .gpu import GPUInferenceError
+
+
+class OutputLimit(GPUInferenceError):
+    pass
+
+
+def check_finish(reason):
+    if reason == "length":
+        raise OutputLimit("모델 길이 제한으로 답변이 잘렸습니다. 질문 범위를 좁혀 주세요.")
+    if reason != "stop":
+        raise GPUInferenceError(f"모델이 답변을 끝내지 못했습니다 ({reason}).")
 
 
 def chat_extra() -> dict:
@@ -27,23 +39,40 @@ class Chat:
         self.client = openai_client()
         self.model = model or settings.LLM_MODEL
 
+    def token_count(self, system, user):
+        url = str(self.client.base_url).rstrip("/").removesuffix("/v1") + "/tokenize"
+        result = self.client.post(url, cast_to=dict[str, object], body={
+            "model": self.model, "add_generation_prompt": True, **chat_extra(),
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        })
+        return result["count"], result["max_model_len"]
+
     def __call__(self, system: str, user: str, max_tokens: int | None = None) -> str:
-        kwargs = {"max_tokens": max_tokens} if max_tokens else {}
+        limit = max_tokens or settings.ANSWER_TOKENS
+        kwargs = {"max_tokens": limit} if limit else {}
         r = self.client.chat.completions.create(
             model=self.model, temperature=0, extra_body=chat_extra(),
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             **kwargs)
         timing.llm(getattr(r, "usage", None))
+        if max_tokens is None:  # Search rewrites have their own short output cap.
+            check_finish(r.choices[0].finish_reason)
         return r.choices[0].message.content or ""
 
     def stream(self, system: str, user: str):
         with self.client.chat.completions.create(
             model=self.model, temperature=0, extra_body=chat_extra(), stream=True,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            **({"max_tokens": settings.ANSWER_TOKENS} if settings.ANSWER_TOKENS else {}),
         ) as response:
+            reason = None
             for chunk in response:
-                if chunk.choices and chunk.choices[0].delta.content:
-                    yield chunk.choices[0].delta.content
+                if chunk.choices:
+                    choice = chunk.choices[0]
+                    reason = choice.finish_reason or reason
+                    if choice.delta.content:
+                        yield choice.delta.content
+            check_finish(reason)
 
 
 @dataclass

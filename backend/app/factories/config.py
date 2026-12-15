@@ -148,7 +148,7 @@ CONFIGS: Dict[str, Config] = {
         base_url="http://192.168.1.179:8100/v1",
         api_key="EMPTY",                    # vLLM 은 키를 검사하지 않지만 SDK 가 빈 값을 거부한다
         temperature=0,
-        max_tokens=3072,                    # 서버 max_model_len 8192 = 프롬프트 + 응답
+        max_tokens=3072,                    # 3way는 입력 분량 계산 시 이만큼 답변 공간을 확보한다
     )),
 }
 

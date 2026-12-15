@@ -94,6 +94,7 @@ def start_worker(bundle):
            "PYTHONPATH": os.pathsep.join(filter(None, (os.environ.get("PYTHONPATH"), str(DATA / "3way/runtime_deps"))))}
     defaults = {
         "GRAPHRAG_LLM_BASE_URL": model.base_url, "GRAPHRAG_LLM_MODEL": model.model_name,
+        "GRAPHRAG_ANSWER_TOKENS": str(model.max_tokens),
         "GRAPHRAG_ANSWER_NOTE": "Answer in Korean.", "GRAPHRAG_PROMPTS": "v2",
         "GRAPHRAG_TABLE_ROWS": "records", "GRAPHRAG_A_REWRITE": "1", "GRAPHRAG_B_REWRITE": "1",
         "GRAPHRAG_A_POOL": "20", "GRAPHRAG_C_SELECT": "rerank", "GRAPHRAG_C_TABLES": "1",
