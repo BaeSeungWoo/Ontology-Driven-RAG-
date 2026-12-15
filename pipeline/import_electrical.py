@@ -59,7 +59,7 @@ def prepare_manual_index(root, index, document_names):
               'pdf': '../../../inputs/originPDF/electrical/' + pdf_name,
               'output_dir': '../../results', 'require_index_verified': False,
               'require_index_manifest': True, 'provider': 'vllm',
-              'base_url': 'http://127.0.0.1:8100/v1', 'model': 'Qwen3-VL',
+              'base_url': 'http://192.168.1.179:8100/v1', 'model': 'Qwen3-VL',
               'max_tokens': 3000, 'context_tokens': 8192, 'max_images': 1,
               'timeout_seconds': 1800}
     settings.mkdir(parents=True, exist_ok=True)
@@ -121,7 +121,7 @@ def import_zip(factory, archive):
             config = {'profile': 'qa_profile.json', 'index_dir': '../../../inputs/extracted/electrical/' + index.name,
                       'pdf': '../../../inputs/originPDF/electrical/' + pdf_name,
                       'output_dir': '../../results', 'require_index_verified': False, 'require_index_manifest': True,
-                      'provider': 'vllm', 'base_url': 'http://127.0.0.1:8100/v1',
+                      'provider': 'vllm', 'base_url': 'http://192.168.1.179:8100/v1',
                       'model': 'Qwen3-VL', 'max_tokens': 3000, 'context_tokens': 8192,
                       'max_images': 1, 'timeout_seconds': 1800}
             pending[pdf_path] = pdf

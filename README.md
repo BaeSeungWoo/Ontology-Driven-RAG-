@@ -156,7 +156,7 @@ Docling 실행 패키지는 필요하지 않습니다. PDF 원문 조회, 멀티
 
 `CONFIGS`는 모델 선택, `FACTORY_CONFIGS`는 공장별 경로·검색 설정·임베딩을 관리합니다.
 LLM을 바꿔도 공장 데이터와 임베딩은 바뀌지 않습니다. 신규 3개 공장은 빌드·검색 모두
-vLLM 임베딩(`http://127.0.0.1:8101/v1`, `qwen3-embedding:8b`)을 사용합니다.
+vLLM 임베딩(`http://192.168.1.179:8101/v1`, `qwen3-embedding:8b`)을 사용합니다.
 연암(구)은 별도 선택 항목으로 복구했으며 기존 `yunam_origin` 데이터와 `yunam` 컬렉션,
 Ollama `.179` 임베딩을 사용합니다. 기존 이력의 `yunam(origin)` 식별자도 유지합니다.
 연암(구)의 전기도면은 `backend/vendor/electrical_qa_legacy`의 고정된 구버전 엔진과
@@ -168,9 +168,12 @@ Ollama `.179` 임베딩을 사용합니다. 기존 이력의 `yunam(origin)` 식
 신규 공장의 정비·보전·관리자 기능은 공장별 연결 준비 전까지 비활성화합니다.
 기술 엔지니어는 공장별 전기도면 인덱스가 검증된 설비에서 사용할 수 있습니다.
 
-SSH 터널은 `ssh -N -p 10521 -L 8100:127.0.0.1:8000 -L 8101:127.0.0.1:8001 work@max.gntp.or.kr`로 연결합니다.
+<!-- 이전 SSH 터널: ssh -N -p 10521 -L 8100:127.0.0.1:8000 -L 8101:127.0.0.1:8001 work@max.gntp.or.kr -->
+백엔드는 내부망에서 GPU 서버 `192.168.1.179`에 직접 HTTP로 연결합니다. SSH 터널을 실행할 필요가 없습니다.
+서버의 Windows 포트 프록시가 8100·8101·8112를 서버 내부의 같은 포트로 전달합니다.
+방화벽은 `192.168.1.31`에서 오는 연결만 허용합니다. 백엔드 PC의 IP가 바뀌면 서버의 `Ontology-RAG-179-Allow31`과 `Ontology-RAG-179-BlockOthers` 규칙을 함께 갱신하세요.
 8100은 답변 생성, 8101은 임베딩용입니다. 빌드에서만 임베딩 연결을 변경하려면
-`--embedding-provider openai --embedding-url http://127.0.0.1:8101/v1`을 사용할 수 있습니다.
+`--embedding-provider openai --embedding-url http://192.168.1.179:8101/v1`을 사용할 수 있습니다.
 이 옵션은 운영 검색 설정을 자동 변경하지 않으므로 검색도 빌드와 같은 모델·API로 맞춰야 합니다.
 
 백엔드의 `backend/app/.env.back`에서 `FACTORY_IDS`를 표시할 순서대로 지정합니다.
@@ -374,11 +377,7 @@ python pipeline/import_factory_graph.py C:\path\to\equipment_delivery yunam
 
 서비스 설정에서 **연암 → M005 (DHF8000) → 현장 작업자 → 3way Ver2**를 선택합니다. [3way 소스](services/threeway_v2/src/graphrag3way)는 Windows 저장소에서 수정하고, 백엔드가 [로컬 작업 프로세스](services/threeway_v2/worker.py)를 실행합니다. 로컬 프로세스가 12권 색인으로 원본 V·M·I 검색, 필요한 추가 근거 탐색, 초안 두 개와 최종 합성 흐름을 수행합니다.
 
-GPU 연산에는 기존 SSH 연결을 사용합니다. 서버의 8000은 Qwen3-VL 추론, 8001은 기존 RAG의 vLLM 임베딩, 8112는 3way의 BGE·ColQwen 임베딩과 재정렬을 담당합니다. 터널이 이미 열려 있다면 기존 연결을 사용합니다.
-
-```powershell
-ssh -N -o ExitOnForwardFailure=yes -i "$env:USERPROFILE/.ssh/codex_g3w_svc" -p 10521 -L 127.0.0.1:8100:127.0.0.1:8000 -L 127.0.0.1:8101:127.0.0.1:8001 -L 127.0.0.1:8112:127.0.0.1:8112 work@max.gntp.or.kr
-```
+GPU 서버 192.168.1.179의 8100은 Qwen3-VL 추론, 8101은 기존 RAG의 vLLM 임베딩, 8112는 3way의 BGE·ColQwen 임베딩과 재정렬을 담당합니다.
 
 번들은 `pipeline/data/{factory}/threeway_v2/{Mcode}`에 배치합니다. 연암 M003의 예시는 아래와 같습니다.
 
