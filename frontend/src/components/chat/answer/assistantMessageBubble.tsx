@@ -20,25 +20,6 @@ import { getCitationDocumentRequest, getLadderChunks, getReferenceItems } from "
 import { SignalButton, signalButtons } from "../ladderAnswer";
 import { useLadderAnalysis, usePdfDocument } from "../figureExplanationProvider";
 
-// Keep the original wording, sentence order and citation markers in saved answers.
-function formatParameterList(text: string) {
-  if (/[\r\n*`]|\]\(|^\s*(?:[-+>#]|\d+\.)/.test(text)) return text;
-  const parameter = /(?:\bParameter\b|파라미터)\s*(?:[a-z]+\s*\(No\.\s*\d+(?:#\d+)?\)|(?:No\.\s*)?\d+(?:#\d+)?)/gi;
-  const sentences = text.split(/(?<=[.!?])(?<!No\.)\s+/i);
-  let result = "";
-  let inList = false;
-  let count = 0;
-  for (const sentence of sentences) {
-    const marked = sentence.replace(parameter, "**$&**");
-    const isItem = marked !== sentence;
-    if (result) result += inList !== isItem ? "\n\n" : isItem ? "\n" : " ";
-    result += isItem ? "- " + marked : sentence;
-    if (isItem) count++;
-    inList = isItem;
-  }
-  return count >= 2 ? result : text;
-}
-
 type AssistantMessageBubbleProps = {
   ladderAddresses?: ReadonlySet<string>;
   canExplainFigure?: boolean;
@@ -76,7 +57,6 @@ export default function AssistantMessageBubble({
     normalizedText.length === 0 || normalizedText === "(응답 생성 중...)";
   const isThinking = isGenerating;
   const isThreeway = message.llmMode === "3wayVer2";
-  const displayText = isThreeway && !isThinking ? formatParameterList(message.text) : message.text;
   const isInterrupted = !isThinking && (isPlaceholderLoading || message.metadata?.request_failed === true);
   const generationId = message.metadata?.generation_id;
   const choices = message.metadata?.document_choices;
@@ -355,7 +335,7 @@ export default function AssistantMessageBubble({
                 },
               }}
             >
-              {toCitationDisplayText(message.llmMode === "cms" ? formatCmsDateTime(message.text) : displayText, message.metadata)}
+              {toCitationDisplayText(message.llmMode === "cms" ? formatCmsDateTime(message.text) : message.text, message.metadata)}
             </ReactMarkdown>
             {citationOpenError && <p role="alert">{citationOpenError}</p>}
           </div>
