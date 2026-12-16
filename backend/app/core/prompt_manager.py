@@ -464,7 +464,6 @@ def rag_extra_rules() -> dict[str, str]:
         "매뉴얼 범위": (
             "\n답변 첫 문장에 {machine_name}의 {machine_controller} "
             "{machine_ver} · {scope} 매뉴얼 기준임을 밝히세요. "
-            "각 파라미터의 용도 옆에 해당 [chunk:N]을 인용하세요. "
             "기계 원점과 작업 좌표계 원점 오프셋을 구분하고, 장비의 현재 설정값은 추정하지 마세요."
         ),
     }

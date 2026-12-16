@@ -1,7 +1,7 @@
 import type { ChatMetadata } from "@/types/chatApi";
 import { getReferenceItems } from "../citation/citationUtils";
 
-const CITATION_PATTERN = /\[chunk:(\d+)\]/gi;
+const CITATION_PATTERN = /\[chunk:\d+\](?:[ \t]*,[ \t]*\[chunk:\d+\])*/gi;
 
 export function toCitationDisplayText(text: string, metadata?: ChatMetadata) {
   const references = getReferenceItems(text, metadata);

@@ -6,7 +6,7 @@ import { streamKnowledgeGraphAnswer } from "@/services/knowledgeGraphApi";
 import GraphEvidenceText from "./graphEvidenceText";
 import ManualSourceTable from "./manualSourceTable";
 import type { Explanation, ManualSource } from "@/services/explanationApi";
-import AnswerCallout from "../answer/answerCallout";
+import AnswerCallout, { calloutKind } from "../answer/answerCallout";
 import remarkAnswerFormatting from "../answer/remarkAnswerFormatting";
 import remarkAnswerCallouts from "../answer/remarkAnswerCallouts";
 import answerStyles from "../answer/answer.module.css";
@@ -73,7 +73,7 @@ export default function KnowledgeGraphAnswer({ messageId, snapshot, originalAnsw
           <ReactMarkdown remarkPlugins={[[remarkGfm, { singleTilde: false }], remarkAnswerFormatting, remarkAnswerCallouts]}
             components={{
               section: ({ node, children }) => <AnswerCallout title={String(node?.properties["data-callout-title"] ?? "")}
-                kind={node?.properties["data-callout-kind"] === "action" ? "action" : "summary"} isGenerating={false}>{children}</AnswerCallout>,
+                kind={calloutKind(node?.properties["data-callout-kind"])} isGenerating={false}>{children}</AnswerCallout>,
               a: ({ href, children }) => href?.startsWith("#chunk-")
                 ? <span className={answerStyles.citationLink}>참조 {children}</span> : <a href={href}>{children}</a>,
             }}>{originalAnswer}</ReactMarkdown>
