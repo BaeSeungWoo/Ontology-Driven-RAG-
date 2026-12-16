@@ -145,12 +145,24 @@ SYSTEM_FUSION_V3 = SYSTEM_FUSION_V2.replace(
     "  [I] passages and tables found through the manual's knowledge graph and table graph\n"
 ).replace("e.g. '... is 1 MB [A][B].'", "e.g. '... is 1 MB [I][V].'").replace("(e.g. 'USED: A, C')", "(e.g. 'USED: I, M')")
 SYSTEM_SYNTH_V3 = SYSTEM_SYNTH_V2
+ANSWER_FORMAT_V3 = """
+출력 형식 (질문 유형별로 하나만 선택):
+1. 파라미터 질문 → 초안의 각 파라미터를 Markdown 목록으로 적는다. 각 줄은 "- **Parameter 이름(번호)**: 값이 0일 때와 1일 때의 동작"처럼 설정 조건을 생략하지 않는다. 근거가 없는 값은 쓰지 않는다. 주의사항은 끝에 별도 문단으로 쓴다.
+2. 비교 → 표. 절차 → 번호 목록과 굵은 동작명. 단답 → 짧은 문장.
+3. 알람이나 증상은 근거가 있는 원인·점검·조치·주의를 구분한다.
+4. 위험 여부 판단이나 복잡한 점검 절차를 강조할 때만 Markdown 인용 박스를 쓴다. 첫 줄에 > [!SUMMARY] 제목 또는 > [!ACTION] 제목, 내용의 각 줄 맨 앞에는 > 하나만 붙이고 앞뒤는 한 줄 비운다. 짧은 답변이나 사양 설명은 박스 없이 답한다. 중복 금지.
+단순 설명이나 사양·수치·용량을 묻는 질문은 요청한 사실만 간단히 답하고 끝낸다. 요약이나 조치 박스를 덧붙이지 않는다.
+원문의 점검 단계와 설정값, 적용 조건, 안전 주의사항을 유지한다. 작업자가 이해하기 쉽게 핵심부터 쓴다.
+"""
 CITATION_INSTRUCTIONS = (
     "\nAfter each factual claim supported by the evidence, copy the exact [chunk:n] marker from the "
     "supporting evidence block. If several blocks support the claim, cite each one separately. "
     "Verify the drafts against these blocks. Omit unsupported facts and never invent a marker. "
     "Use only these chunk markers for citations, without branch labels or a separate source list.")
 CHUNK_CITATION = re.compile(r"\[chunk:[^\]\r\n]*\]", re.IGNORECASE)
+NUMERIC_CITATIONS = re.compile(
+    r"(?<!\d\.)(?<!No\.)(?<=[.!?。→])[ \t]*"
+    r"(?:\[\d+(?:[ \t]*,[ \t]*\d+)*\][ \t]*)+(?=[.!?]?[ \t]*\r?$)", re.IGNORECASE)
 HEADINGS_VMI = {
     "V": "=== [V] Text chunks (dense search) ===",
     "M": "=== [M] Text and tables on pages retrieved by page image (figures, photos, screens, callouts) ===",
@@ -183,6 +195,32 @@ STRIP_IDX = re.compile(r"^\d+:")     # passage content is "<chunk index>:<text>"
 
 
 # ---------------------------------------------------------------------- evidence text
+def normalize_citations(answer: str, valid_markers: set[str]) -> str:
+    """Recover numeric citations only at sentence or checklist endings."""
+    references = set(re.findall(r"(?m)^ {0,3}\[(\d+)\]:", answer))
+
+    def replace_group(match):
+        numbers = re.findall(r"\d+", match[0])
+        if any(n in references or f"[chunk:{n}]" not in valid_markers for n in numbers):
+            return match[0]
+        separate = re.sub(r"[ \t]*,[ \t]*", "] [", match[0])
+        return separate.replace("[", "[chunk:")
+
+    lines = answer.split("\n")
+    fence = ""
+    for i, line in enumerate(lines):
+        code = line.lstrip(" >\t")
+        if fence:
+            if code.startswith(fence) and not code.rstrip().strip(fence[0]):
+                fence = ""
+        elif opening := re.match(r"`{3,}|~{3,}", code):
+            fence = opening[0]
+        elif not line.startswith(("    ", "\t")):
+            lines[i] = NUMERIC_CITATIONS.sub(replace_group, line)
+    return CHUNK_CITATION.sub(
+        lambda m: m[0].lower() if m[0].lower() in valid_markers else "", "\n".join(lines)).strip()
+
+
 def render(item: dict[str, Any], rank: int) -> str:
     label = f"chunk:{item['citation_index']}" if "citation_index" in item else rank
     if item["type"] == "table":
@@ -702,19 +740,21 @@ class Generator:
                 branches = {**branches, "D": hop}
 
         system = SYSTEM_SYNTH_V3
+        answer_format = ANSWER_FORMAT_V3
         evidence = branches
         if prepare_citations is not None:
             _progress(emit, "citations", "인용할 문서와 페이지를 연결하는 중")
             evidence = prepare_citations(branches)
             valid_markers = {f"[chunk:{item['citation_index']}]" for hits in evidence.values() for item in hits}
             system += CITATION_INSTRUCTIONS
+            answer_format += "각 설명 뒤에 근거의 [chunk:숫자] 표기를 그대로 복사한다. 예: [chunk:1]. [1]이나 [1, 5] 형태로 줄이지 않는다.\n"
 
         # ctx, 질문, 초안1, 초안2를 합쳐 최종 답변용 프롬프트를 생성
         _progress(emit, "final_answer", "최종 답변을 작성하는 중")
         def final_prompt(budget, note=""):
             ctx = self.context_vmi(evidence, budget)
             return (f"{ctx}\n\nQuestion: {question}\n\n=== Draft 1 ===\n{d1}\n\n=== Draft 2 ===\n"
-                    f"{d2 or '(none)'}{note}\n\nFinal answer:")
+                    f"{d2 or '(none)'}{note}\n\n{answer_format}Final answer:")
 
         with timing.stage("G.final"):
             # 최종 답변생성 final_vmi를 호출. 토큰을 모은 전체 문자열을 final에 적재
@@ -737,8 +777,7 @@ class Generator:
                             "which the manual does not contain. Use only numbers printed in the evidence.")
                     final = self._vmi_answer(system, lambda budget: final_prompt(budget, note), emit)
         if prepare_citations is not None:
-            final = CHUNK_CITATION.sub(
-                lambda m: m[0].lower() if m[0].lower() in valid_markers else "", final).strip()
+            final = normalize_citations(final, valid_markers)
         # 정규식으로 final에서 [V], [D], [1,2] 같은 인용 표기를 제거함
         clean = re.sub(r"\s*\[(?:[A-DVMI]|\d+)(?:\s*,\s*(?:[A-DVMI]|\d+))*\]", "", final).strip()
         if prepare_citations is not None:
