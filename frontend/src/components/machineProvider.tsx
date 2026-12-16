@@ -33,7 +33,7 @@ export type Machine = {
 
 // 사용자가 등록한 테스트 데이터 목록. 실제 검색 가능 여부는 장비 선택 후 확인한다.
 const testMachineCodes: Record<string, string[]> = {
-  yunam: ["M006", "M007", "M008", "M009", "M021", "M022", "M044", "M045", "M046"],
+  yunam: ["M005", "M006", "M007", "M008", "M009", "M021", "M022", "M044", "M045", "M046"],
   yulkok: ["M001", "M002", "M003", "M004", "M005"],
   poongsan: ["M001", "M002", "M003", "M004", "M005"],
 };

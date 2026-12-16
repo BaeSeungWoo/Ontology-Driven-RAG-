@@ -5,7 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkAnswerFormatting from "./remarkAnswerFormatting";
 import remarkAnswerCallouts from "./remarkAnswerCallouts";
-import AnswerCallout from "./answerCallout";
+import AnswerCallout, { calloutKind } from "./answerCallout";
 import ElectricalProgress from "./electricalProgress";
 import ThreewayProgress from "./threewayProgress";
 
@@ -299,7 +299,7 @@ export default function AssistantMessageBubble({
                 section: ({ node, children }) => (
                   <AnswerCallout
                     title={String(node?.properties["data-callout-title"] ?? "")}
-                    kind={node?.properties["data-callout-kind"] === "action" ? "action" : "summary"}
+                    kind={calloutKind(node?.properties["data-callout-kind"])}
                     isGenerating={isThinking}
                   >{children}</AnswerCallout>
                 ),
