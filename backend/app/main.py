@@ -21,6 +21,7 @@ from app.factories.config import CONFIGS, get_factory_config
 from app.factories.machines import PROMPT_FACTORIES, request_factory
 from app.core.memory_manager import completed_history
 from app.core import answer_jobs
+from app.core.rag_repetition import RepeatedAnswerError
 from app.core.document_action import document_reply
 from app.core.threeway_v2 import MODE as THREEWAY_V2_MODE, answer_threeway_v2, stop_threeway_v2
 from app.service import JudgeRAGService
@@ -257,14 +258,26 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
                                  request.persona_type, request.retry_message_id, answer_events)
 
     async def event_generator(events, first_event=None):
+        # The legacy plain-text response cannot replace bytes already sent.
+        buffered = [] if request.mode == "rag" else None
         async with aclosing(events):
             event = first_event if first_event is not None else await anext(events, None)
             while event is not None:
                 if event["type"] == "metadata":
                     yield f"METADATA:{json.dumps(event['data'])}\n\n"
+                elif buffered is not None and event["type"] in ("token", "replace"):
+                    if event["type"] == "replace":
+                        buffered.clear()
+                    buffered.append(event["data"])
                 elif event["type"] == "token":
                     yield event["data"]
-                event = await anext(events, None)
+                try:
+                    event = await anext(events, None)
+                except RepeatedAnswerError as exc:
+                    yield str(exc)
+                    return
+            if buffered is not None:
+                yield "".join(buffered)
 
     if request.mode == "electrical":
         from app.core.electrical_qa import electrical_response

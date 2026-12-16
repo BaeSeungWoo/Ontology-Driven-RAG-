@@ -48,17 +48,19 @@ class OpenAILLM(BaseLLM):
         self.temperature = cfg.temperature
         self.max_tokens  = cfg.max_tokens
 
-    async def astream(self, messages: list):
+    async def astream(self, messages: list, *, repetition_penalty: float | None = None):
         stream = await self.client.chat.completions.create(
             model=self.model,
             messages=messages,
             stream=True,
             temperature=self.temperature,
             max_tokens=self.max_tokens,
+            extra_body={"repetition_penalty": repetition_penalty} if repetition_penalty is not None else None,
         )
-        async for chunk in stream:
-            if chunk.choices[0].delta.content:
-                yield chunk.choices[0].delta.content
+        async with stream:
+            async for chunk in stream:
+                if chunk.choices[0].delta.content:
+                    yield chunk.choices[0].delta.content
 
     async def ainvoke(self, messages: list) -> str:
         response = await self.client.chat.completions.create(

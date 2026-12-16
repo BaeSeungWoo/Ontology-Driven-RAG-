@@ -10,6 +10,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from app.database import database
+from app.core.rag_repetition import RETRY_NOTICE
 
 active = {}
 
@@ -89,7 +90,7 @@ class AnswerJob:
             status = "completed"
         except asyncio.CancelledError:
             status = "cancelled"
-            if self.mode == "3wayVer2" or not self.content:
+            if self.mode == "3wayVer2" or not self.content or (self.mode == "rag" and self.content == RETRY_NOTICE):
                 self.content = "사용자가 답변 생성을 중단했습니다."
         except Exception as exc:
             logging.exception("Answer generation failed for message %s", self.message_id)

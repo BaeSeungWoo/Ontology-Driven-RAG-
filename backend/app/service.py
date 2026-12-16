@@ -19,6 +19,7 @@ from app.core.retriever import (
     MultimodalRetriever,
 )
 from app.core.prompt_manager import PromptManager, rag_extra_rules
+from app.core.rag_repetition import rag_tokens
 from app.core.threeway_retriever import ThreewayRetriever
 from app.core.threeway_v2 import MODE as THREEWAY_MODE, answer_threeway_v2, stream_threeway_v2
 from app.core.question_recommendations import InitialQuestionCache
@@ -279,12 +280,17 @@ class RAGService:
 
         answer_parts = []
 
-        async for token in self.llm.astream(messages):
-            answer_parts.append(token)
-            yield {
-                "type": "token",
-                "data": token,
-            }
+        if mode == "rag":
+            async with aclosing(rag_tokens(self.llm, messages, self.config.llm)) as events:
+                async for event in events:
+                    if event["type"] == "replace":
+                        answer_parts.clear()
+                    answer_parts.append(event["data"])
+                    yield event
+        else:
+            async for token in self.llm.astream(messages):
+                answer_parts.append(token)
+                yield {"type": "token", "data": token}
         
         answer = "".join(answer_parts)
 
