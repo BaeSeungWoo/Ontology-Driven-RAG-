@@ -160,6 +160,9 @@ CITATION_INSTRUCTIONS = (
     "Verify the drafts against these blocks. Omit unsupported facts and never invent a marker. "
     "Use only these chunk markers for citations, without branch labels or a separate source list.")
 CHUNK_CITATION = re.compile(r"\[chunk:[^\]\r\n]*\]", re.IGNORECASE)
+NUMERIC_CITATIONS = re.compile(
+    r"(?<!\d\.)(?<!No\.)(?<=[.!?。→])[ \t]*"
+    r"(?:\[\d+(?:[ \t]*,[ \t]*\d+)*\][ \t]*)+(?=[.!?]?[ \t]*\r?$)", re.IGNORECASE)
 HEADINGS_VMI = {
     "V": "=== [V] Text chunks (dense search) ===",
     "M": "=== [M] Text and tables on pages retrieved by page image (figures, photos, screens, callouts) ===",
@@ -192,6 +195,32 @@ STRIP_IDX = re.compile(r"^\d+:")     # passage content is "<chunk index>:<text>"
 
 
 # ---------------------------------------------------------------------- evidence text
+def normalize_citations(answer: str, valid_markers: set[str]) -> str:
+    """Recover numeric citations only at sentence or checklist endings."""
+    references = set(re.findall(r"(?m)^ {0,3}\[(\d+)\]:", answer))
+
+    def replace_group(match):
+        numbers = re.findall(r"\d+", match[0])
+        if any(n in references or f"[chunk:{n}]" not in valid_markers for n in numbers):
+            return match[0]
+        separate = re.sub(r"[ \t]*,[ \t]*", "] [", match[0])
+        return separate.replace("[", "[chunk:")
+
+    lines = answer.split("\n")
+    fence = ""
+    for i, line in enumerate(lines):
+        code = line.lstrip(" >\t")
+        if fence:
+            if code.startswith(fence) and not code.rstrip().strip(fence[0]):
+                fence = ""
+        elif opening := re.match(r"`{3,}|~{3,}", code):
+            fence = opening[0]
+        elif not line.startswith(("    ", "\t")):
+            lines[i] = NUMERIC_CITATIONS.sub(replace_group, line)
+    return CHUNK_CITATION.sub(
+        lambda m: m[0].lower() if m[0].lower() in valid_markers else "", "\n".join(lines)).strip()
+
+
 def render(item: dict[str, Any], rank: int) -> str:
     label = f"chunk:{item['citation_index']}" if "citation_index" in item else rank
     if item["type"] == "table":
@@ -718,7 +747,7 @@ class Generator:
             evidence = prepare_citations(branches)
             valid_markers = {f"[chunk:{item['citation_index']}]" for hits in evidence.values() for item in hits}
             system += CITATION_INSTRUCTIONS
-            answer_format += "각 항목의 설명 뒤에 근거의 [chunk:n]을 그대로 인용한다.\n"
+            answer_format += "각 설명 뒤에 근거의 [chunk:숫자] 표기를 그대로 복사한다. 예: [chunk:1]. [1]이나 [1, 5] 형태로 줄이지 않는다.\n"
 
         # ctx, 질문, 초안1, 초안2를 합쳐 최종 답변용 프롬프트를 생성
         _progress(emit, "final_answer", "최종 답변을 작성하는 중")
@@ -748,8 +777,7 @@ class Generator:
                             "which the manual does not contain. Use only numbers printed in the evidence.")
                     final = self._vmi_answer(system, lambda budget: final_prompt(budget, note), emit)
         if prepare_citations is not None:
-            final = CHUNK_CITATION.sub(
-                lambda m: m[0].lower() if m[0].lower() in valid_markers else "", final).strip()
+            final = normalize_citations(final, valid_markers)
         # 정규식으로 final에서 [V], [D], [1,2] 같은 인용 표기를 제거함
         clean = re.sub(r"\s*\[(?:[A-DVMI]|\d+)(?:\s*,\s*(?:[A-DVMI]|\d+))*\]", "", final).strip()
         if prepare_citations is not None:
