@@ -107,8 +107,9 @@ def pdf_evidence(engine, docs, branch, item):
 
 
 def search(data_root, question, filenames=None, top_k=5):
-    docs = documents(data_root)
+    docs = documents(data_root) 
     selected = None
+
     if filenames is not None:
         names = {name.casefold() for name in filenames}
         selected = [doc for doc in docs if doc["filename"].casefold() in names]
@@ -130,32 +131,47 @@ def search(data_root, question, filenames=None, top_k=5):
     return list(ordered.values())
 
 
-def answer(data_root, question, emit=None):
-    docs = documents(data_root)
+def answer(data_root, question, emit=None, answer_format=""):
+    docs = documents(data_root) # 문서 목록 확보
     engine = generator(data_root)
     set_scope(engine, None)
     items = []
     relation_chunks = {}
 
+    # 검색과 답변 초안 생성이 끝난 후에 실행됨
     def prepare_citations(branches):
         mapped = {}
+
         for branch, hits in branches.items():
             mapped[branch] = []
+
             for hit in hits:
                 try:
                     evidence = pdf_evidence(engine, docs, branch, hit)
+
                 except ValueError:
                     logger.warning("Cannot map 3way source %s to a PDF page", hit["id"], exc_info=True)
                     continue
+
                 index = len(items) + 1
                 items.append({**evidence, "index": index})
                 mapped[branch].append({**hit, "citation_index": index})
+
                 if branch == "I" and hit["type"] == "passage":
                     for triple in hit.get("i_relations", ()):
                         relation_chunks.setdefault(tuple(triple), set()).add(index)
+
         return mapped
 
-    result = engine.fusion_draft_vmi(question, top_k=5, emit=emit, prepare_citations=prepare_citations)
+    # 실제 검색 및 답변 생성 시작
+    result = engine.fusion_draft_vmi(
+        question,                               # 질문
+        top_k=5,                                # 검색 결과 개수 기준
+        emit=emit,                              # 실시간 진행 상태 및 답변 전달
+        prepare_citations=prepare_citations,    # 검색 근거와 원본 PDF 연결
+        answer_format=answer_format             # 공통 답변 형식 지시문
+    )
+    
     if result.get("branch_failed"):
         raise ValueError(f"3way 검색에 실패했습니다 ({', '.join(result['branch_failed'])}).")
     if not result["answer"].strip():
@@ -163,10 +179,13 @@ def answer(data_root, question, emit=None):
 
     translations = result.get("relation_translations", {})
     relations = []
+
     for (subject, predicate, obj), indices in relation_chunks.items():
         relation = {"subject": subject, "predicate": predicate, "object": obj, "chunk_indices": sorted(indices)}
+
         if predicate in translations:
             relation["predicate_ko"] = translations[predicate]
+
         relations.append(relation)
 
     # 최종 답변, 검색 건수, PDF근거, 출처 순서를 묶어 main()으로 반환
@@ -179,21 +198,44 @@ def main(data_root):
     output = sys.stdout
 
     def emit(kind, data):
-        print(json.dumps({"type": kind, "data": data}, ensure_ascii=True), file=output, flush=True)
+        print(
+            json.dumps(
+                {
+                    "type": kind, 
+                    "data": data
+                 }, 
+                 ensure_ascii=True
+            ), 
+            file=output, 
+            flush=True
+        )
 
+    # 백엔드에서 실행했던 worker.stdin.write() 구간과 연결
     for line in sys.stdin:
         try:
             request = json.loads(line)
             operation = request.pop("operation")
+
             with redirect_stdout(sys.stderr):
+                # prepare - 검색 엔진 사전 준비
                 if operation == "prepare":
                     generator(data_root).service.prepare_integrated()
                     emit("ready", {})
                     continue
+
+                # search - 검색 결과만 반환
                 if operation == "search":
                     result = {"items": search(data_root, **request)}
+
+                # answer - 답변 생성 후 반환
+                # stream - 답변을 생성하면서 실시간 전달
                 else:
-                    result = answer(data_root, request["question"], emit if operation == "stream" else None)
+                    result = answer(
+                        data_root, 
+                        request["question"], 
+                        emit if operation == "stream" else None,
+                        answer_format=request.get("answer_format", "")
+                    )
             emit("result", result)
         except BrokenPipeError:
             return

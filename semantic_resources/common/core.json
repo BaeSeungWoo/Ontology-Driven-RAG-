@@ -1,0 +1,37 @@
+{
+  "version": "0.2.0",
+  "status": "draft",
+  "factory": "yunam",
+  "model": "DHF8000",
+  "machines": ["M005"],
+  "terms": [
+    {"id":"spindle_bearing","kind":"component","names":["주축 베어링","스핀들 베어링","SPINDLE BEARING"]},
+    {"id":"spindle","kind":"component","names":["주축","스핀들","SPINDLE"]},
+    {"id":"thermal_sensor","kind":"component","names":["온도 센서","온도센서","THERMAL SENSOR","TEMPERATURE SENSOR"]},
+    {"id":"sensor","kind":"component","names":["센서","SENSOR"]},
+    {"id":"oil_cooler","kind":"component","names":["오일쿨러","오일 쿨러","OIL COOLER"]},
+    {"id":"unclamp_cylinder","kind":"component","names":["언클램프 실린더","언클램프용 실린더","UNCLAMP CYLINDER"]},
+    {"id":"drawbar","kind":"component","names":["드로바","드로우바","DRAWBAR"]},
+    {"id":"tool","kind":"component","names":["공구","TOOL"]},
+    {"id":"hydraulic_oil","kind":"component","names":["유압 오일","유압유","HYDRAULIC OIL"]},
+    {"id":"atc","kind":"component","names":["자동 공구 교환 장치","ATC"]},
+    {"id":"location","kind":"attribute","names":["위치","어디","LOCATION"]},
+    {"id":"stroke","kind":"attribute","names":["스트로크","STROKE"]},
+    {"id":"part_number","kind":"attribute","names":["품번","부품 번호","PART NUMBER"]},
+    {"id":"interval","kind":"attribute","names":["교환 주기","교체 주기","REPLACEMENT INTERVAL"]},
+    {"id":"max_rpm","kind":"attribute","names":["최대 회전수","MAX 회전수","MAXIMUM SPEED"]},
+    {"id":"return_procedure","kind":"attribute","names":["원점 복귀 방법","원점복귀 절차","원점 복귀 절차","원점 복귀 하는 법","REFERENCE RETURN PROCEDURE"]},
+    {"id":"alarm_guidance","kind":"attribute","names":["원인 조치","원인과 조치","원인 및 조치","CAUSE AND REMEDY"]}
+  ],
+  "hints": [
+    {
+      "when_all": [
+        "unclamp_cylinder",
+        "stroke"
+      ],
+      "prefer": [
+        "maintenance"
+      ]
+    }
+  ]
+}

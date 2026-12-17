@@ -14,6 +14,7 @@ from time import monotonic
 from fastapi import HTTPException
 import psutil
 
+from app.core.answer_format import ANSWER_FORMAT, normalize_answer
 from app.core.threeway_citation_sources import pdf_name_key, registered_pdf_sources, update_citation_pages
 from app.core.threeway_worker_pool import GIB, WorkerPool
 from app.factories.config import CONFIGS
@@ -193,6 +194,8 @@ async def worker_events(operation, *, factory_id: str, machine_code: str, **payl
     completed = False
     first_fragment = False
     try:
+        if operation in {"answer", "stream"}:
+            payload["answer_format"] = ANSWER_FORMAT
         send_request(worker, operation, **payload)
         if show_loading:
             yield {"type": "metadata", "data": {"threeway_phase": "answering"}}
@@ -222,7 +225,7 @@ async def worker_events(operation, *, factory_id: str, machine_code: str, **payl
         add_controller_descriptions(metadata, controller_description_catalog(machine))
         sources = registered_pdf_sources(DATA, factory_id, machine)
         await asyncio.to_thread(update_citation_pages, metadata, result["answer"], sources)
-        event["data"] = {"answer": result["answer"], "metadata": metadata}
+        event["data"] = {"answer": normalize_answer(result["answer"]), "metadata": metadata}
     yield event
 
 

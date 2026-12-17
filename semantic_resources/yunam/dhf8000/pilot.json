@@ -1,0 +1,56 @@
+{
+  "version": "pilot.1",
+  "status": "draft",
+  "factory": "yunam",
+  "model": "DHF8000",
+  "machines": ["M005"],
+  "terms": [
+    {"id":"magazine","kind":"component","names":["매거진","공구 매거진","TOOL MAGAZINE","MAGAZINE"],"source":"P22803 · maint_doosan-09"},
+    {"id":"apc","kind":"component","names":["APC","자동 팰릿 교환 장치","자동 팔레트 교환 장치","AUTOMATIC PALLET CHANGER"],"source":"P22707 · op_doosan-07"},
+    {"id":"emergency_stop","kind":"operation","names":["비상정지","비상 정지","EMERGENCY STOP"],"source":"P25189 · maint_doosan-02"},
+    {"id":"pallet_change","kind":"operation","names":["팰릿 교환","팔레트 교환","팔릿 교환","팰릿을 교환","팔레트를 교환","PALLET CHANGE"],"source":"op_doosan-07 · op_doosan-12 · op_dn-13"},
+    {"id":"pallet","kind":"component","names":["팰릿","팔레트","팔릿","PALLET"],"source":"T6680 · P22707 · op_dn-11"},
+    {"id":"tool_change","kind":"operation","names":["공구 교환","TOOL CHANGE"],"source":"P22803 · maint_doosan-03"},
+    {"id":"air_pressure","kind":"component","names":["공압","에어 압력","AIR PRESSURE"],"source":"P22829 · op_doosan-01"},
+    {"id":"warm_up","kind":"operation","names":["워밍업","워밍 업","WARMING UP","WARMING-UP","WARMMING-UP"],"source":"P25233 · P25369 · op_doosan-02"},
+    {"id":"feed_axis","kind":"component","names":["이송축","이송 축","축 이송","FEED AXIS"],"source":"maint_doosan-01 · op_dn-04"},
+    {"id":"coolant","kind":"component","names":["절삭유","쿨런트","COOLANT"],"source":"T6810 · op_doosan-13"},
+    {"id":"through_spindle_coolant","kind":"component","names":["주축 관통 절삭유","스핀들 관통 쿨런트","스핀들 관통 절삭유","주축 관통 쿨런트","TSC","THROUGH SPINDLE COOLANT"],"source":"P23019 · op_dn-02"},
+    {"id":"unclamp","kind":"operation","names":["언클램프","UNCLAMP"],"source":"P23026 · maint_doosan-05"},
+    {"id":"cause","kind":"attribute","names":["원인","왜","뭐가 문제","무엇이 문제","CAUSE"],"source":"maint_doosan-09 · op_doosan-01 · op_doosan-08"},
+    {"id":"remedy","kind":"attribute","names":["조치","조치 방법","해결 방법","어떻게 조치해요","어떻게 해야 해요","뭘 해야 해요","REMEDY"],"source":"op_doosan-01 · op_doosan-05 · op_dn-03"},
+    {"id":"inspection","kind":"attribute","names":["점검","점검 사항","점검 방법","점검해요","점검해야","점검하고","확인해야","어디를 보고","CHECK"],"source":"maint_doosan-05 · op_doosan-10 · op_dn-06"},
+    {"id":"release_method","kind":"attribute","names":["해제 방법","어떻게 풀어요","어떻게 해제해요","해제 절차","푸는 방법","해제하는 방법","해제하는 법","RELEASE"],"source":"op_doosan-02 · op_dn-06"},
+    {"id":"procedure","kind":"attribute","names":["절차","순서","어떤 순서","PROCEDURE"],"source":"op_doosan-12 · op_dn-13"},
+    {"id":"meaning","kind":"attribute","names":["의미","무슨 뜻","뜻","MEANING"],"source":"maint_doosan-08 · op_dn-09"}
+  ],
+  "aliases": [
+    {
+      "id": "hydraulic_oil",
+      "names": [
+        "유압 유닛 오일"
+      ],
+      "source": "maint_doosan-12"
+    },
+    {
+      "id": "interval",
+      "names": [
+        "얼마마다 갈아요",
+        "얼마마다 교체",
+        "언제 교체",
+        "교체 간격",
+        "교환 간격"
+      ],
+      "source": "maint_doosan-12 · op_dn-15"
+    },
+    {
+      "id": "max_rpm",
+      "names": [
+        "몇 회전까지",
+        "최고 회전수",
+        "최대 RPM"
+      ],
+      "source": "op_dn-17"
+    }
+  ]
+}

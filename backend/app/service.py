@@ -19,6 +19,7 @@ from app.core.retriever import (
     MultimodalRetriever,
 )
 from app.core.prompt_manager import PromptManager, rag_extra_rules
+from app.core.answer_format import normalize_answer
 from app.core.rag_repetition import rag_tokens
 from app.core.threeway_retriever import ThreewayRetriever
 from app.core.threeway_v2 import MODE as THREEWAY_MODE, answer_threeway_v2, stream_threeway_v2
@@ -293,6 +294,11 @@ class RAGService:
                 yield {"type": "token", "data": token}
         
         answer = "".join(answer_parts)
+        if mode == "rag":
+            formatted = normalize_answer(answer)
+            if formatted != answer:
+                answer = formatted
+                yield {"type": "replace", "data": answer}
 
         self.memory_manager.add_turn(session_id, question, answer)
 
@@ -454,6 +460,8 @@ class RAGService:
         )
 
         answer = await self.llm.ainvoke(messages)
+        if mode == "rag":
+            answer = normalize_answer(answer)
 
         self.memory_manager.add_turn(session_id, question, answer)
         
