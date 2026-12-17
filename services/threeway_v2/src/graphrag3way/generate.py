@@ -150,10 +150,10 @@ ANSWER_FORMAT_V3 = """
 1. 파라미터 질문 → 초안의 각 파라미터를 Markdown 목록으로 적는다. 각 줄은 "- **Parameter 이름(번호)**: 값이 0일 때와 1일 때의 동작"처럼 설정 조건을 생략하지 않는다. 근거가 없는 값은 쓰지 않는다. 주의사항은 끝에 별도 문단으로 쓴다.
 2. 비교 → 표. 절차 → 번호 목록과 굵은 동작명. 단답 → 짧은 문장.
 3. 알람이나 증상은 근거가 있는 원인·점검·조치·주의를 구분한다.
-4. 위험 여부 판단이나 복잡한 점검 절차를 강조할 때만 Markdown 인용 박스를 쓴다. 첫 줄에 > [!SUMMARY] 제목 또는 > [!ACTION] 제목, 내용의 각 줄 맨 앞에는 > 하나만 붙이고 앞뒤는 한 줄 비운다. 짧은 답변이나 사양 설명은 박스 없이 답한다. 중복 금지.
 단순 설명이나 사양·수치·용량을 묻는 질문은 요청한 사실만 간단히 답하고 끝낸다. 요약이나 조치 박스를 덧붙이지 않는다.
 원문의 점검 단계와 설정값, 적용 조건, 안전 주의사항을 유지한다. 작업자가 이해하기 쉽게 핵심부터 쓴다.
 """
+DEFAULT_CALLOUT_FORMAT = """위험 여부 판단이나 복잡한 점검 절차를 강조할 때만 Markdown 인용 박스를 쓴다. 첫 줄에 > [!SUMMARY] 제목 또는 > [!ACTION] 제목, 내용의 각 줄 맨 앞에는 > 하나만 붙이고 앞뒤는 한 줄 비운다. 짧은 답변이나 사양 설명은 박스 없이 답한다. 중복 금지."""
 CITATION_INSTRUCTIONS = (
     "\nAfter each factual claim supported by the evidence, copy the exact [chunk:n] marker from the "
     "supporting evidence block. If several blocks support the claim, cite each one separately. "
@@ -502,21 +502,23 @@ class Generator:
         """[I]: knowledge-graph passages (cross-encoder) then tables (graph order, never cross-encoded)."""
         # In order mode the passage pool is discarded. Only the integrated seed supplies evidence.
         text_sources = None if settings.I_MERGE == "order" else fact_sources
+
         # 원래 질문으로 문단후보를 검색해 pool에 적재. BRANCHES[A] → mode = text
         # self.service.search : search.py → search() → mode = "text" → _search_text()
         pool = self.service.search(question, top_k=max(settings.A_POOL, top_k), fact_sources=text_sources, **BRANCHES["A"])
-        # 찾은 문단의 ID들을 seen에 적재
+
         seen = {it["id"] for it in pool}
 
+        # 사용자의 질문을 매뉴얼에서 사용되는 표현에 맞게 재작성하여 추가로 검색
+        # 예 ) 원본질문 : "이 장비는 몇 도에서 사용할 수 있어?"
+        #   재작성결과  : "장비 설치 환경의 허용 주위 온도 및 운전 온도 범위"
         if settings.A_REWRITE:
-            # 질문을 매뉴얼 검색에 맞는 표현으로 바꾸고, 같은 문단 검색을 한번 더 실행.
             # 기존 seen에 없는 문단만 pool에 추가하고 seen을 갱신
             pool += [it for it in self.service.search(self.search_query(question), top_k=max(settings.A_POOL, top_k),
                                                       fact_sources=text_sources, **BRANCHES["A"]) if it["id"] not in seen]
             seen = {it["id"] for it in pool}
 
         # ip : 문단 후보 / it_ : 표 후보
-        # I_MERGE가 union, rrf, order 중 하나면 integrated_split()을 호출.
         # 문단과 표가 함께 연결된 그래프를 검색
         ip, it_ = (self.service.integrated_split(question, settings.I_PPR_POOL, settings.I_PPR_POOL, fact_sources=fact_sources)
                    if settings.I_MERGE in ("union", "rrf", "order") else ([], []))
@@ -687,7 +689,7 @@ class Generator:
 
     #region Fusion_draft_VMI
     def fusion_draft_vmi(self, question: str, top_k: int = 5, use: str = "VMI", *, emit=None,
-                         prepare_citations=None) -> dict:
+                         prepare_citations=None, answer_format="") -> dict:
         # cllect_vmi 로 자료를 검색, 경로별 결과를 branchs에 적재.
         branches = self.collect_vmi(question, top_k, use, emit=emit)
 
@@ -740,7 +742,7 @@ class Generator:
                 branches = {**branches, "D": hop}
 
         system = SYSTEM_SYNTH_V3
-        answer_format = ANSWER_FORMAT_V3
+        answer_format = ANSWER_FORMAT_V3 + (answer_format or DEFAULT_CALLOUT_FORMAT) + "\n"
         evidence = branches
         if prepare_citations is not None:
             _progress(emit, "citations", "인용할 문서와 페이지를 연결하는 중")

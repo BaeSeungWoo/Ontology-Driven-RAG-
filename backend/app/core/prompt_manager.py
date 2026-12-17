@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+from app.core.answer_format import ANSWER_FORMAT
+
 ANSWER_SNIPPET_SELECTION = """[답변 스니펫 표현 규칙]
 - 답변 내용과 질문 의도를 판단해 중요한 결론·판단은 SUMMARY, 복사해서 사용할 절차·점검·전달 문구는 ACTION 스니펫으로 표현한다. 제목의 특정 단어로 유형을 결정하지 않는다.
 - 여러 문단의 답변에서는 독자가 먼저 파악하거나 재사용할 핵심 부분 1~3개를 선택한다. 짧은 단답, 인사, 추가 정보 요청에는 스니펫을 억지로 만들지 않는다. 같은 내용을 본문과 스니펫에 중복하지 않는다.
@@ -103,6 +105,8 @@ class PromptManager:
             persona_overlay_raw = persona_overlays.get(persona_type) or persona_overlays.get("operator", "")
             if isinstance(persona_overlay_raw, list):
                 persona_overlay = "\n".join(persona_overlay_raw)
+                if mode != "rag" and persona_overlay_raw is persona_overlays.get("operator"):
+                    persona_overlay += "\n" + "\n".join(cfg.get("operator_format", []))
             else:
                 persona_overlay = persona_overlay_raw
         intent_policies = cfg.get("intent_policies", {})
@@ -117,6 +121,9 @@ class PromptManager:
         rag_policy = cfg.get("rag_policy", [])
         citation_policy = cfg.get("citation_policy", [])
         citation_examples = cfg.get("citation_examples", {})
+        if mode == "rag":
+            citation_policy = cfg.get("rag_citation_policy", citation_policy)
+            citation_examples = cfg.get("rag_citation_examples", citation_examples)
         output_format = cfg.get("output_format", {})
 
         # system 메시지 조립
@@ -216,7 +223,10 @@ class PromptManager:
                 "[출력 형식]\n" + "\n".join(f"- {item}" for item in default_format)
             )
 
-        add_rule("답변 스니펫", ANSWER_SNIPPET_POLICY)
+        add_rule("답변 스니펫", (
+            "핵심 답변에는 결론과 필요한 설명을, 근거에는 자료의 조건이나 완료 확인 기준을 적는다. "
+            "안전 주의는 필요한 절차 앞에 둔다. 권장 조치는 근거가 있는 사전·사후 점검을 짧은 목록으로 쓴다."
+        ) if mode == "rag" else ANSWER_SNIPPET_POLICY)
         if mode == "paddleocr":
             from pipeline.paddleocr_standalone import MD_IMAGE_POLICY
             system_sections.append(MD_IMAGE_POLICY)
@@ -239,7 +249,7 @@ class PromptManager:
             add_rule("그림·래더 인용",
                 "[그림·래더 인용 규칙]\n"
                 "그림 후보의 설명이나 래더 신호가 답변에서 설명하는 대상·동작과 직접 일치할 때만 "
-                "그 근거를 사용하고 해당 [chunk:N]을 답변 마지막에 인용한다. "
+                f"그 근거를 사용하고 해당 [chunk:N]을 {'설명 뒤에' if mode == 'rag' else '답변 마지막에'} 인용한다. "
                 "같은 문서·페이지에 있거나 검색되었다는 이유만으로 인용하지 않는다. "
                 "그림의 절 제목·설명에 있는 부품 종류, 내장/외장 구분, 커넥터·모델 식별자를 질문과 대조한다. "
                 "질문에 특정 식별자가 있으면 그 식별자를 포함하는 그림을 우선하며 다른 종류의 부품 그림은 제외한다. "
@@ -253,6 +263,8 @@ class PromptManager:
                     "래더 출력 형식보다 이 규칙을 우선하여 매뉴얼 답변만 작성한다. "
                     "무관한 래더 신호를 나열하거나 그 chunk를 인용하지 않는다."
                 )
+        if mode == "rag":
+            system_sections.append(ANSWER_FORMAT)
         system_content = "\n\n".join(system_sections)
 
         # history 

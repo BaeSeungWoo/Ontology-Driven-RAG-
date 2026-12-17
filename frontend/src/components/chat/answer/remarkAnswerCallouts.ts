@@ -1,4 +1,4 @@
-import type { Root, RootContent, Paragraph, Blockquote, Nodes } from "mdast";
+import type { Root, RootContent, Paragraph, Blockquote, List, Nodes } from "mdast";
 
 const labels: Record<string, "summary" | "action" | "evidence"> = {
   "핵심 요약": "summary",
@@ -54,7 +54,60 @@ function explicitSnippet(node: RootContent): Blockquote | null {
   };
 }
 
-export default function remarkAnswerCallouts() {
+function citationOnly(node: RootContent) {
+  return node.type === "paragraph" && node.children.every(child =>
+    (child.type === "text" && !child.value.trim()) ||
+    (child.type === "link" && /^#chunk-\d+$/.test(child.url))
+  );
+}
+
+function highlightSections(nodes: RootContent[]): RootContent[] {
+  // Respect authored callouts and never add a second layer of emphasis.
+  if (nodes.some(node => node.type === "blockquote")) return nodes;
+  const result: RootContent[] = [];
+  function wrap(title: string, kind: "summary" | "action", body: Paragraph | List) {
+    result.push({
+      type: "blockquote",
+      data: { hName: "section", hProperties: { "data-callout-kind": kind, "data-callout-title": title } },
+      children: [body],
+    });
+  }
+  for (const [index, node] of nodes.entries()) {
+    const previous = result.at(-1);
+    if ((node.type === "list" || node.type === "paragraph") && (previous?.type === "heading" || previous?.type === "paragraph")) {
+      const intro = textOf(previous).trim();
+      const plainTitle = previous.children.every(child => child.type === "text" ||
+        (child.type === "strong" && child.children.every(part => part.type === "text")));
+      const cause = /^(?:알람 )?발생 원인[:：]?$/.test(intro);
+      const action = node.type === "list" && /^(?:[가-힣A-Za-z0-9]+ ){0,3}(?:점검 항목|(?:점검|조치|해결|청소|작업|복귀|설정) (?:방법|절차|순서))[:：]?$/.test(intro);
+      if (plainTitle && (cause || action) && hasBody(node) && !citationOnly(node)) {
+        result.pop();
+        wrap(intro, cause ? "summary" : "action", node);
+        continue;
+      }
+      const lead = intro.match(/((?:점검|작업|복귀|조치) 절차)(?:는 다음과 같습니다[:：.]|를 따르세요\.)$/);
+      if (node.type === "list" && node.ordered && lead && hasBody(node)) {
+        wrap(lead[1], "action", node);
+        continue;
+      }
+    }
+    if (index === 0 && node.type === "paragraph") {
+      const line = node.children.findIndex(child => child.type === "break");
+      const first = line < 0 ? node.children : node.children.slice(0, line);
+      const rest = line < 0 ? [] : node.children.slice(line + 1);
+      const followUp = rest.some(hasBody) || nodes.some(next => next.type === "list" || next.type === "heading");
+      if (followUp && /알람[^.]*발생합니다\.$|발생하는 알람입니다\.(?: [^.]+해야 합니다\.)?$/.test(textOf({ children: first }).trim())) {
+        wrap("핵심 답변", "summary", { ...node, children: first });
+        if (rest.length) result.push({ ...node, children: rest });
+        continue;
+      }
+    }
+    result.push(node);
+  }
+  return result;
+}
+
+export default function remarkAnswerCallouts({ auto = true } = {}) {
   return (tree: Root) => {
     const result: RootContent[] = [];
     let active: Blockquote | null = null;
@@ -73,11 +126,7 @@ export default function remarkAnswerCallouts() {
       }
       const label = sectionLabel(node);
       const kind = label && labels[label.title];
-      const citationOnly = node.type === "paragraph" && node.children.every(child =>
-        (child.type === "text" && !child.value.trim()) ||
-        (child.type === "link" && /^#chunk-\d+$/.test(child.url))
-      );
-      if (label || node.type === "heading" || node.type === "thematicBreak" || citationOnly) finish();
+      if (label || node.type === "heading" || node.type === "thematicBreak" || citationOnly(node)) finish();
       if (label && kind) {
         active = {
           type: "blockquote",
@@ -92,6 +141,6 @@ export default function remarkAnswerCallouts() {
       }
     }
     finish();
-    tree.children = result;
+    tree.children = auto ? highlightSections(result) : result;
   };
 }
