@@ -129,6 +129,48 @@ def test_final_citations_match_offered_pdf_pages(chat, streaming, monkeypatch):
     load.assert_called_once_with(factory_id="yunam")
 
 
+@pytest.mark.parametrize("rows", [
+    [f"Parameter RRFx(No.1008#6): 회전축 설정 조건입니다. [chunk:{i}]\n" for i in range(1, 4)],
+    [f"Parameter RMI(No.1006#{i}): 회전축의 감속 Dog 알림을 비활성화합니다.\n" for i in range(11, 14)],
+])
+def test_repeat_retries_only_failed_stage(chat, rows):
+    repeated = "".join(rows)
+    chat.side_effect = [repeated, "First draft", "Second draft"]
+    closed = []
+
+    def loop():
+        try:
+            yield from rows
+            pytest.fail("the stream should stop before the next token")
+        finally:
+            closed.append(True)
+
+    chat.stream.side_effect = [loop(), (t for t in ["정상 답변 [chunk:2]"])]
+    events = []
+    result = worker.answer(None, "원점 복귀 파라미터를 알려줘", lambda kind, data: events.append((kind, data)))
+    assert closed and chat.call_count == 3 and chat.stream.call_count == 2
+    assert chat.call_args_list[1].kwargs == {"repetition_penalty": 1.05}
+    assert chat.call_args_list[2].kwargs == {}
+    assert chat.stream.call_args_list[0].kwargs == {}
+    assert chat.stream.call_args_list[1].kwargs == {"repetition_penalty": 1.05}
+    assert chat.stream.call_args_list[0].args[1] == chat.stream.call_args_list[1].args[1]
+    assert rows[0].strip() not in chat.stream.call_args.args[1]
+    assert [data for kind, data in events if kind == "token"] == [*rows[:2], "정상 답변 [chunk:2]"]
+    assert ("replace", "") in events
+    assert result["answer"] == "정상 답변 [chunk:2]"
+    assert [c["index"] for c in threeway_v2.answer_metadata(result)["used_chunks"]] == [2]
+
+
+def test_id_correction_still_checks_repetition(chat):
+    chat.side_effect = ["First draft", "Second draft", "WRONG-123 [chunk:1]",
+                        "원점 복귀 속도를 설정합니다.\n" * 3, "수정 답변 [chunk:3]"]
+    result = worker.answer(None, "Settings?")
+    assert result["answer"] == "수정 답변 [chunk:3]"
+    assert chat.call_args_list[-2].args[1] == chat.call_args.args[1]
+    assert "WRONG-123" in chat.call_args.args[1]
+    assert chat.call_args.kwargs == {"repetition_penalty": 1.05}
+
+
 def test_uncited_answer_keeps_only_reference_cards(chat):
     chat.return_value = "The manual does not say."
     metadata = threeway_v2.answer_metadata(worker.answer(None, "Settings?"))

@@ -26,6 +26,12 @@ from typing import Any, Callable
 from . import settings, timing
 from .backend import OutputLimit
 from .gpu import GPUInferenceError
+from .repetition import RETRY_RULE, RepetitionDetector
+
+
+class RepeatedAnswer(GPUInferenceError):
+    def __init__(self):
+        super().__init__("답변이 반복되어 생성을 중단했습니다. 질문의 범위를 좁혀 다시 시도해 주세요.")
 
 
 def _progress(emit, stage: str, message: str) -> None:
@@ -663,28 +669,54 @@ class Generator:
         if settings.ANSWER_NOTE:
             system = f"{system}\n{settings.ANSWER_NOTE}"
         budget = settings.SOURCE_CHARS
-        for attempt in range(2):
+        shortened = False
+        repeats = 0
+        for attempt in range(3):
             prompt, budget = self._fit_prompt(system, build, budget)
             try:
-                return self._final_vmi(prompt, emit, system)
-            except OutputLimit:
-                if attempt:
+                options = {"repetition_penalty": (1.05, 1.10)[repeats - 1]} if repeats else {}
+                return self._final_vmi(prompt, emit, system, **options)
+            except RepeatedAnswer:
+                if attempt == 2:
                     raise
-                if emit is not None:
-                    emit("replace", "")
-                    _progress(emit, "revise", "길이 제한으로 근거를 줄여 다시 작성하는 중")
+                if not repeats:
+                    system += RETRY_RULE
+                repeats += 1
+                notice = "답변이 반복되어 다시 생성하고 있습니다."
+            except OutputLimit:
+                if shortened or attempt == 2:
+                    raise
+                shortened = True
                 budget //= 2
                 system += "\nAnswer concisely, grouping related facts and avoiding repetition."
+                notice = "길이 제한으로 근거를 줄여 다시 작성하는 중"
+            if emit is not None:
+                emit("replace", "")
+                _progress(emit, "revise", notice)
 
-    def _final_vmi(self, prompt, emit, system):
+    def _final_vmi(self, prompt, emit, system, **options):
+        # Only the retrieved sources can justify consecutive bits, never the drafts.
+        evidence = prompt.partition("\n\n=== Draft 1 ===")[0]
+        if evidence.startswith("Question:"):
+            evidence = evidence.partition("\n\nSources:\n")[2]
+        else:
+            evidence = evidence.partition("\n\nQuestion:")[0]
+        detector = RepetitionDetector(evidence)
         if emit is None:
-            return self._chat(system, prompt).strip()
+            answer = self._chat(system, prompt, **options).strip()
+            if detector.feed(answer + "\n"):
+                raise RepeatedAnswer()
+            return answer
         chunks = []
         from contextlib import closing
-        with closing(self._chat.stream(system, prompt)) as stream:
+        with closing(self._chat.stream(system, prompt, **options)) as stream:
             for token in stream:
+                if detector.feed(token):
+                    raise RepeatedAnswer()
                 chunks.append(token)
                 emit("token", token)
+        if detector.feed("\n"):
+            raise RepeatedAnswer()
         return "".join(chunks).strip()
 
     #region Fusion_draft_VMI
