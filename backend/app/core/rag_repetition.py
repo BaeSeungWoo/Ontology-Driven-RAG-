@@ -1,52 +1,21 @@
-import re
 from contextlib import aclosing
 
 from app.factories.config import CONFIGS
+from services.threeway_v2.src.graphrag3way.repetition import RETRY_RULE, RepetitionDetector
 
 
 RETRY_NOTICE = "답변을 다시 생성하고 있습니다."
-RETRY_RULE = (
-    "\n\n동일한 항목과 설명을 반복하지 마세요. 각 파라미터는 한 번만 설명하고, "
-    "근거에서 확인되는 항목을 모두 설명했다면 답변을 마무리하세요. "
-    "파라미터 기호와 번호·비트의 조합은 근거에 함께 명시된 표기만 그대로 옮기세요. "
-    "인접한 표의 번호를 추정하거나 개별 주의사항을 전체에 일반화하지 마세요."
-)
 
 
 class RepeatedAnswerError(RuntimeError):
     pass
 
 
-class RepetitionDetector:
-    def __init__(self):
-        self.pending = ""
-        self.recent = []
-
-    def feed(self, token: str) -> bool:
-        # Keep unfinished sentences across token boundaries, including decimal numbers.
-        parts = re.split(r"\n|(?<=다\.)|(?<=[!?。])|(?<=\.)\s+", self.pending + token)
-        self.pending = parts.pop()
-        for line in parts:
-            line = line.strip()
-            if not line:
-                continue
-            text = re.sub(r"^[-+*•]\s+|^\d+[.)]\s+", "", line)
-            text = re.sub(r"[\s*`]", "", text)
-            if "|" in line or len(text) < 10:
-                self.recent.clear()
-                continue
-            self.recent.append(text)
-            self.recent = self.recent[-9:]
-            for size in (1, 2, 3):
-                if len(self.recent) >= size * 3 and self.recent[-3 * size:] == self.recent[-size:] * 3:
-                    return True
-        return False
-
-
 async def rag_tokens(llm, messages, config):
     penalties = (None, 1.05, 1.10) if config == CONFIGS["vllm_config"].llm else (None, None)
+    evidence = messages[-1]["content"].split("\n\n[질문]", 1)[0].split("\n\n[사용자 프롬프트]", 1)[0]
     for retry, penalty in enumerate(penalties):
-        detector = RepetitionDetector()
+        detector = RepetitionDetector(evidence)
         options = {"repetition_penalty": penalty} if penalty is not None else {}
         prompt = messages
         if retry:

@@ -23,9 +23,14 @@ def check_finish(reason):
         raise GPUInferenceError(f"모델이 답변을 끝내지 못했습니다 ({reason}).")
 
 
-def chat_extra() -> dict:
+def chat_extra(repetition_penalty=None) -> dict:
     # Gemma-4 under llama.cpp --jinja thinks by default and returns an empty `content`.
-    return {} if settings.is_openai() else {"chat_template_kwargs": {"enable_thinking": False}}
+    if settings.is_openai():
+        return {}
+    extra = {"chat_template_kwargs": {"enable_thinking": False}}
+    if repetition_penalty is not None:
+        extra["repetition_penalty"] = repetition_penalty
+    return extra
 
 
 def openai_client():
@@ -47,11 +52,11 @@ class Chat:
         })
         return result["count"], result["max_model_len"]
 
-    def __call__(self, system: str, user: str, max_tokens: int | None = None) -> str:
+    def __call__(self, system: str, user: str, max_tokens: int | None = None, *, repetition_penalty=None) -> str:
         limit = max_tokens or settings.ANSWER_TOKENS
         kwargs = {"max_tokens": limit} if limit else {}
         r = self.client.chat.completions.create(
-            model=self.model, temperature=0, extra_body=chat_extra(),
+            model=self.model, temperature=0, extra_body=chat_extra(repetition_penalty),
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             **kwargs)
         timing.llm(getattr(r, "usage", None))
@@ -59,9 +64,9 @@ class Chat:
             check_finish(r.choices[0].finish_reason)
         return r.choices[0].message.content or ""
 
-    def stream(self, system: str, user: str):
+    def stream(self, system: str, user: str, *, repetition_penalty=None):
         with self.client.chat.completions.create(
-            model=self.model, temperature=0, extra_body=chat_extra(), stream=True,
+            model=self.model, temperature=0, extra_body=chat_extra(repetition_penalty), stream=True,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             **({"max_tokens": settings.ANSWER_TOKENS} if settings.ANSWER_TOKENS else {}),
         ) as response:
