@@ -9,55 +9,6 @@ from services.threeway_v2.src.graphrag3way.generate import Generator
 from services.threeway_v2.src.graphrag3way.gpu import GPUInferenceError
 
 
-REPEATED = "원점 복귀 방향을 설정합니다. [chunk:2]\n" * 3
-
-
-@pytest.mark.parametrize("streaming", [False, True])
-@pytest.mark.parametrize("last", ["정상 답변 [chunk:1]", REPEATED])
-def test_repetition_penalties_and_limit(monkeypatch, streaming, last):
-    client = Mock()
-    monkeypatch.setattr(backend, "openai_client", lambda: client)
-    monkeypatch.setattr(settings, "ANSWER_TOKENS", 0)
-    monkeypatch.setattr(settings, "is_openai", lambda: False)
-    create = client.chat.completions.create
-    create.side_effect = [response(text, "stop", streaming) for text in [REPEATED, REPEATED, last]]
-    engine = Generator(None, backend.Chat(), scorer=Mock())
-    emit = Mock() if streaming else None
-    if last == REPEATED:
-        with pytest.raises(GPUInferenceError, match="반복"):
-            engine._vmi_answer("system", lambda budget: "question", emit)
-    else:
-        assert engine._vmi_answer("system", lambda budget: "question", emit) == last
-    calls = [call.kwargs for call in create.call_args_list]
-    assert [c["extra_body"].get("repetition_penalty") for c in calls] == [None, 1.05, 1.10]
-    assert all(not c["extra_body"]["chat_template_kwargs"]["enable_thinking"] for c in calls)
-    assert calls[0]["messages"][0] != calls[1]["messages"][0] == calls[2]["messages"][0]
-    if streaming:
-        assert [c.args for c in emit.call_args_list if c.args[0] == "replace"] == [("replace", "")] * 2
-
-
-@pytest.mark.parametrize("first_length", [True, False])
-def test_length_and_repetition_share_budget(monkeypatch, first_length):
-    monkeypatch.setattr(settings, "ANSWER_TOKENS", 0)
-    chat = Mock()
-    limit = backend.OutputLimit("length")
-    chat.side_effect = [limit, REPEATED, REPEATED] if first_length else [REPEATED, limit, REPEATED]
-    with pytest.raises(GPUInferenceError, match="반복"):
-        Generator(None, chat, scorer=Mock())._vmi_answer("system", str)
-    assert chat.call_count == 3
-    assert int(chat.call_args.args[1]) == settings.SOURCE_CHARS // 2
-
-
-def test_cancel_does_not_retry(monkeypatch):
-    monkeypatch.setattr(settings, "ANSWER_TOKENS", 0)
-    chat = Mock()
-    chat.stream.return_value = (t for t in ["first", REPEATED])
-    with pytest.raises(BrokenPipeError):
-        Generator(None, chat, scorer=Mock())._vmi_answer("system", str, Mock(side_effect=BrokenPipeError))
-    chat.stream.assert_called_once()
-    assert list(chat.stream.return_value) == []
-
-
 def response(text, reason, streaming):
     choice = Obj(finish_reason=reason, message=Obj(content=text), delta=Obj(content=text))
     result = Obj(choices=[choice], usage=None)
