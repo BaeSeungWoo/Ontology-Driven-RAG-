@@ -11,6 +11,7 @@ RETRY_RULE = (
 
 _BIT = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,31}\(No\.\d+#(\d{1,6})\)", re.I)
 _CITATION = re.compile(r"\[chunk:\d+\]", re.I)
+_MAX_CYCLE = 12
 
 
 def _compact(text):
@@ -63,8 +64,10 @@ class RepetitionDetector:
             if self._increasing_bits(text):
                 return True
             self.recent.append(text)
-            self.recent = self.recent[-9:]
-            for size in (1, 2, 3):
-                if len(self.recent) >= size * 3 and self.recent[-3 * size:] == self.recent[-size:] * 3:
+            self.recent = self.recent[-2 * _MAX_CYCLE:]
+            for size in range(1, min(_MAX_CYCLE, len(self.recent) // 2) + 1):
+                # Short phrases can legitimately occur twice. Stop longer loops on the second pass.
+                repeats = 3 if size <= 3 else 2
+                if self.recent[-size * repeats:] == self.recent[-size:] * repeats:
                     return True
         return False
