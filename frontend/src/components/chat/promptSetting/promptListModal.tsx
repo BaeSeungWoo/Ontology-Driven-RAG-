@@ -7,7 +7,7 @@ import { usePrompt } from "@/hooks/usePrompt";
 import type { MachineInfo, PromptSelectableRow } from "@/types/prompt";
 import type { LlmModel, LlmMode } from "@/constants/llmOptions";
 import { isOperatorRagMode, LLM_MODEL_OPTIONS, LLM_MODE_OPTIONS } from "@/constants/llmOptions";
-import { PERSONA_OPTIONS, type PersonaType } from "@/constants/personaOptions";
+import { PERSONA_VISIBILITY, VISIBLE_PERSONA_OPTIONS, type PersonaType } from "@/constants/personaOptions";
 import RagPromptEditor from "./ragPromptEditor";
 import MachineInfoPanel from "./machineInfoPanel";
 import styles from "./promptSetting.module.css";
@@ -112,9 +112,10 @@ export default function PromptListModal({
                   </label>
                 ))}
               </div>
+              {VISIBLE_PERSONA_OPTIONS.length > 0 && <>
               <p className={styles.llmGuideTitle}>사용 페르소나 선택</p>
               <div className={styles.llmRadioGroup}>
-                {PERSONA_OPTIONS.map((option) => (
+                {VISIBLE_PERSONA_OPTIONS.map((option) => (
                   <label key={option.value} className={styles.llmRadioItem}>
                     <input
                       type="radio"
@@ -131,6 +132,7 @@ export default function PromptListModal({
                   </label>
                 ))}
               </div>
+              </>}
               <p className={styles.llmGuideTitle}>사용 LLM 모드 선택</p>
               <div className={styles.llmRadioGroup}>
                 {LLM_MODE_OPTIONS.map((option) => {
@@ -157,11 +159,11 @@ export default function PromptListModal({
               </div>
               {selectedPersonaType !== "manager" && (
                 <p id="cms-mode-restriction" className={styles.llmGuideDesc}>
-                  CMS를 사용하려면 페르소나를 관리자로 선택하세요.
+                  {PERSONA_VISIBILITY.manager ? "CMS를 사용하려면 페르소나를 관리자로 선택하세요." : "선택한 공장과 설정에 따라 사용할 수 있는 모드가 달라집니다."}
                 </p>
               )}
               <p id="electrical-mode-restriction" className={styles.llmGuideDesc}>
-                현장 작업자·RAG와 전기도면 데이터가 준비된 설비의 기술 엔지니어·전기도면 QA를 지원합니다. 정비·보전과 관리자 기능은 준비 중입니다.
+                전기도면 QA는 전기도면 데이터가 준비된 설비에서 사용할 수 있습니다.
               </p>
               {selectedLlmMode === "electrical" && (
                 <p className={styles.llmGuideDesc}>공유 엔진으로 비교하려면 질문 앞에 [공유엔진]을 붙이세요.</p>
