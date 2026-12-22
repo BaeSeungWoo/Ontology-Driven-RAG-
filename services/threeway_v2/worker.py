@@ -177,16 +177,10 @@ def answer(data_root, question, emit=None, answer_format=""):
     if not result["answer"].strip():
         raise ValueError("3way에서 빈 답변을 반환했습니다.")
 
-    translations = result.get("relation_translations", {})
-    relations = []
-
-    for (subject, predicate, obj), indices in relation_chunks.items():
-        relation = {"subject": subject, "predicate": predicate, "object": obj, "chunk_indices": sorted(indices)}
-
-        if predicate in translations:
-            relation["predicate_ko"] = translations[predicate]
-
-        relations.append(relation)
+    relations = [
+        {"subject": subject, "predicate": predicate, "object": obj, "chunk_indices": sorted(indices)}
+        for (subject, predicate, obj), indices in relation_chunks.items()
+    ]
 
     # 최종 답변, 검색 건수, PDF근거, 출처 순서를 묶어 main()으로 반환
     return {"answer": result["answer"], "mode": result["mode"], "retrieved": result["retrieved"], "items": items,

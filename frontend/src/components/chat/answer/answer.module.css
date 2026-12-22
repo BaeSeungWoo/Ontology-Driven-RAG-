@@ -350,6 +350,35 @@
   background: color-mix(in srgb, var(--chat-page-bg) 65%, var(--chat-pane-bg));
 }
 
+.warningCallout {
+  background: #fff7e8;
+  border-color: #f1d7a6;
+  border-left: 4px solid #d99124;
+}
+
+.warningCallout .calloutHeader { color: #925600; }
+.warningCallout .calloutTitle { font-size: 14px; }
+.warningCallout .calloutBody p {
+  color: #674118;
+  font-size: 14px;
+  line-height: 1.8;
+  word-break: keep-all;
+}
+
+.markdownContent li[data-warning-item="true"] {
+  margin-block: 5px;
+  padding: 6px 10px;
+  border-left: 3px solid #d99124;
+  border-radius: 5px;
+  background: #fff7e8;
+  color: #674118;
+}
+
+.markdownContent ul > li[data-warning-item="true"]::marker {
+  content: "⚠\00a0";
+  color: #925600;
+}
+
 .calloutHeader {
   display: flex;
   align-items: center;
@@ -493,6 +522,58 @@
 
 .markdownContent ul {
   list-style-type: disc;
+}
+
+.markdownContent > ul:has(> .parameterItem):not(:has(> li:not(.parameterItem))) {
+  padding-left: 0;
+  list-style: none;
+}
+
+.markdownContent > :is(ul, ol) > .parameterItem {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--chat-pane-border);
+  font-size: 15px;
+  line-height: 1.8;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.markdownContent > :is(ul, ol) > .parameterItem > p:first-child {
+  margin-bottom: 0;
+  font-size: inherit;
+  line-height: inherit;
+  word-break: inherit;
+}
+
+.markdownContent .parameterLabel {
+  display: inline-block;
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #e5f4ee;
+  color: #075f59;
+  font: 700 14px/1.6 Consolas, "Malgun Gothic", monospace;
+  overflow-wrap: anywhere;
+}
+
+.alarmLabel {
+  padding: 2px 7px;
+  border: 1px solid #fecdca;
+  border-radius: 5px;
+  background: #fef3f2;
+  color: #b42318;
+  font-weight: 700;
+  box-decoration-break: clone;
+}
+
+.alarmSignal {
+  padding: 1px 5px;
+  border: 1px solid var(--chat-pane-border);
+  border-radius: 4px;
+  background: var(--chat-accent-soft);
+  color: var(--chat-accent);
+  font-family: Consolas, monospace;
+  font-weight: 600;
 }
 
 .markdownContent code {

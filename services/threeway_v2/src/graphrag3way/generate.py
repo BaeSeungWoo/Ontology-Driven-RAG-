@@ -44,26 +44,6 @@ SYSTEM_SINGLE = (
     "say you cannot determine it. Cite source numbers in square brackets.")
 
 
-def split_relation_translations(raw: str, predicates: list[str]) -> tuple[str, dict[str, str]]:
-    """Only the draft goes into final synthesis; translations are graph metadata."""
-    draft, marker, appendix = raw.partition("<relations_ko>")
-    if not marker:
-        # Some models append the requested JSON on its own line but omit the tags.
-        plain_json = re.search(r"(?:^|\n)[ \t]*(?:```(?:json)?\s*)?(\{.*)$", raw, re.DOTALL)
-        if not plain_json or not any(json.dumps(key, ensure_ascii=False) in plain_json[1] for key in predicates):
-            return draft, {}
-        draft, appendix = raw[:plain_json.start()], plain_json[1]
-    payload = appendix.partition("</relations_ko>")[0].strip()
-    payload = payload.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-    try:
-        translated = json.loads(payload)
-    except ValueError:
-        return draft, {}
-    if not isinstance(translated, dict):
-        return draft, {}
-    return draft, {key: value.strip() for key in predicates if isinstance(value := translated.get(key), str)
-                   and re.search("[가-힣]", value)}
-
 SYSTEM_FUSION = (
     "You are a FANUC CNC maintenance manual expert. You are given evidence from "
     "labelled retrievers:\n"
@@ -306,15 +286,31 @@ class Generator:
             from .backend import Scorer
             self.scorer = scorer or Scorer(service.embedder)
 
+    #region search_query 질문재작성
     def search_query(self, question: str) -> str:
-        """The question rewritten into the manual's terms (one LLM call per new question, cached)."""
+        """
+            The question rewritten into the manual's terms (one LLM call per new question, cached).
+            1. 이전에 재작성한 질문인지 확인
+            2. 새로운 질문이라면 LLM 호출
+            3. 재작성 결과를 메모리와 파일에 저장
+            4. 재작성된 질문 반환
+        """
+
+        # rewrite.json(캐시)에 존재하지 않는 질문이라면
         if question not in self._rewrites:
             with timing.stage("Q.rewrite"):
+                # LLM을 이용한 질문 재작성
                 raw = self._chat(SYSTEM_REWRITE, question, max_tokens=120).strip()
+
+            # LLM 응답결과를 정리 - 밑줄내림 변환, 빈칸인지 체크, 여백제거. 공백이라면 원문 전달
             self._rewrites[question] = (raw.splitlines() or [""])[0].strip() or question
+
             if settings.REWRITE_CACHE:
+                # 재생성된 결과를 rewrite.json에 저장
                 Path(settings.REWRITE_CACHE).write_text(json.dumps(self._rewrites, ensure_ascii=False, indent=1))
+
         return self._rewrites[question]
+    #endregion
 
     def _rerank(self, question: str, items: list[dict], top_k: int) -> list[dict]:
         scores = self.scorer(question, [STRIP_IDX.sub("", it["content"], count=1) for it in items])
@@ -512,8 +508,10 @@ class Generator:
 
         # 원래 질문으로 문단후보를 검색해 pool에 적재. BRANCHES[A] → mode = text
         # self.service.search : search.py → search() → mode = "text" → _search_text()
+        # pool = 검색 결과 리스트
         pool = self.service.search(question, top_k=max(settings.A_POOL, top_k), fact_sources=text_sources, **BRANCHES["A"])
 
+        # 재작성에 쓰기 위해 chunk id를 기억하기 위한 변수
         seen = {it["id"] for it in pool}
 
         # 사용자의 질문을 매뉴얼에서 사용되는 표현에 맞게 재작성하여 추가로 검색
@@ -521,8 +519,18 @@ class Generator:
         #   재작성결과  : "장비 설치 환경의 허용 주위 온도 및 운전 온도 범위"
         if settings.A_REWRITE:
             # 기존 seen에 없는 문단만 pool에 추가하고 seen을 갱신
-            pool += [it for it in self.service.search(self.search_query(question), top_k=max(settings.A_POOL, top_k),
-                                                      fact_sources=text_sources, **BRANCHES["A"]) if it["id"] not in seen]
+            pool += [
+                it 
+                # 질문 재작성을 통한 검색 후보(중복 제외)를 pool에 추가 적재
+                for it in self.service.search(
+                    self.search_query(question), 
+                    top_k=max(settings.A_POOL, top_k),
+                    fact_sources=text_sources, 
+                    **BRANCHES["A"]
+                ) 
+                if it["id"] not in seen
+            ]
+
             seen = {it["id"] for it in pool}
 
         # ip : 문단 후보 / it_ : 표 후보
@@ -702,7 +710,8 @@ class Generator:
             evidence = evidence.partition("\n\nSources:\n")[2]
         else:
             evidence = evidence.partition("\n\nQuestion:")[0]
-        detector = RepetitionDetector(evidence)
+        # Only the final answer streams to the user. Both drafts keep the original checks.
+        detector = RepetitionDetector(evidence, check_relists=emit is not None)
         if emit is None:
             answer = self._chat(system, prompt, **options).strip()
             if detector.feed(answer + "\n"):
@@ -739,27 +748,13 @@ class Generator:
                 f"{self.context_vmi(branches, budget)}\n\nQuestion: {question}\n\nAnswer:")
             d1 = parse_labels(draft, "VMID")["answer_clean"]
         
-        d2, translations = "", {}
+        d2 = ""
         # [I]에 검색결과가 있을 때만 두번 째 초안을 작성
         if branches.get("I"):                     
             blocks = [render(it, i) for i, it in enumerate(branches["I"], 1)]
-            labels = ""
-            system = SYSTEM_SINGLE
-            predicates = []
-            if prepare_citations is not None:
-                predicates = sorted({predicate for hit in branches["I"] if hit["type"] == "passage"
-                                     for _, predicate, _ in hit.get("i_relations", ())
-                                     if any(ch.isalpha() and not "가" <= ch <= "힣" for ch in predicate)})
-            if predicates:
-                system += (" After the draft append <relations_ko> followed by a single JSON object and </relations_ko>. "
-                           "Copy each supplied relation label exactly as a key. Translate its meaning from subject "
-                           "to object into a short Korean predicate as the value. Keep translations out of the draft.")
-                labels = "\n\nRelation labels: " + json.dumps(predicates, ensure_ascii=False)
             with timing.stage("G.integrated"):
-                raw = self._vmi_answer(system, lambda budget:
-                    f"Question: {question}\n\nSources:\n" + "\n\n".join(fit(blocks, budget)) + labels)
-            if predicates:
-                raw, translations = split_relation_translations(raw, predicates)
+                raw = self._vmi_answer(SYSTEM_SINGLE, lambda budget:
+                    f"Question: {question}\n\nSources:\n" + "\n\n".join(fit(blocks, budget)))
             d2 = NUM_CITE.sub("", raw).strip()
         # ID_HOP 설정이 켜져 있으면 부품/항목 번호로 추가 검색을 시작하고 걸린시간을 측정
         if settings.ID_HOP:
@@ -820,7 +815,6 @@ class Generator:
 
         # _result_vmi로 최종결과를 조립해 반환
         return self._result_vmi(question, f"fusion_draft:{use}", branches, answer=final,
-                                answer_clean=clean or final, used_sources=[], drafts={"fusion": d1, "integrated": d2},
-                                **({"relation_translations": translations} if translations else {}))
+                                answer_clean=clean or final, used_sources=[], drafts={"fusion": d1, "integrated": d2})
 
     #endregion

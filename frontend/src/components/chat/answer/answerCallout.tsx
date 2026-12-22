@@ -1,11 +1,11 @@
 import { useRef, useState, type ReactNode } from "react";
-import { BookOpen, Check, ClipboardList, Copy, Lightbulb } from "lucide-react";
+import { BookOpen, Check, ClipboardList, Copy, Lightbulb, TriangleAlert } from "lucide-react";
 import styles from "./answer.module.css";
 
-type CalloutKind = "summary" | "action" | "evidence";
+type CalloutKind = "summary" | "action" | "evidence" | "warning";
 
 export function calloutKind(value: unknown): CalloutKind {
-  return value === "action" || value === "evidence" ? value : "summary";
+  return value === "action" || value === "evidence" || value === "warning" ? value : "summary";
 }
 
 export default function AnswerCallout({ title, kind, children, isGenerating }: {
@@ -16,7 +16,13 @@ export default function AnswerCallout({ title, kind, children, isGenerating }: {
 }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
-  const Icon = { summary: Lightbulb, evidence: BookOpen, action: ClipboardList }[kind];
+  const Icon = { summary: Lightbulb, evidence: BookOpen, action: ClipboardList, warning: TriangleAlert }[kind];
+  const calloutStyle = {
+    summary: styles.summaryCallout,
+    evidence: styles.summaryCallout,
+    action: styles.actionCallout,
+    warning: styles.warningCallout,
+  }[kind];
 
   const copy = async (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
@@ -29,7 +35,7 @@ export default function AnswerCallout({ title, kind, children, isGenerating }: {
   };
 
   return (
-    <section className={`${styles.answerCallout} ${kind === "action" ? styles.actionCallout : styles.summaryCallout}`} aria-label={title}>
+    <section className={`${styles.answerCallout} ${calloutStyle}`} aria-label={title}>
       <div className={styles.calloutHeader}>
         <span className={styles.calloutTitle}><Icon size={16} aria-hidden="true" />{title}</span>
         {kind === "action" && (

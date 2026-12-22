@@ -46,6 +46,26 @@ def chat(monkeypatch):
     return model
 
 
+def test_integrated_draft_keeps_graph_relations_out_of_translation(chat):
+    engine = worker.generator(None)
+    engine.collect_vmi.return_value = {
+        "I": [{"id": "i1", "type": "passage", "content": "0:Exchange requires M61.",
+               "i_relations": [("Exchange", "requires", "M61")]}],
+    }
+    chat.side_effect = ["First draft", "Integrated draft [1]", "Exchange requires M61. [chunk:1]"]
+
+    result = worker.answer(None, "Exchange?")
+
+    _, integrated, final = chat.call_args_list
+    assert "<relations_ko>" not in integrated.args[0]
+    assert "Relation labels:" not in integrated.args[1]
+    assert "Exchange requires M61." in integrated.args[1]
+    assert "=== Draft 2 ===\nIntegrated draft\n" in final.args[1]
+    assert threeway_v2.answer_metadata(result)["threeway_i_relations"] == [
+        {"subject": "Exchange", "predicate": "requires", "object": "M61", "chunk_indices": [1]}
+    ]
+
+
 @pytest.mark.parametrize("streaming", [False, True], ids=["ordinary", "stream-and-reload"])
 def test_final_citations_match_offered_pdf_pages(chat, streaming, monkeypatch):
     final_prompts = []
