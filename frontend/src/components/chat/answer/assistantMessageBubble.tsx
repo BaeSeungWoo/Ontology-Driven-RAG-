@@ -1,10 +1,13 @@
 import { Fragment, useState, type ReactNode } from "react";
+import type { Element } from "hast";
 import { ChevronDown } from "lucide-react";
 import Image from "next/image";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkAnswerFormatting from "./remarkAnswerFormatting";
 import remarkAnswerCallouts from "./remarkAnswerCallouts";
+import rehypeAlarmHighlights from "./rehypeAlarmHighlights";
+import rehypeParameterHighlights, { parameterListTitle } from "./rehypeParameterHighlights";
 import AnswerCallout, { calloutKind } from "./answerCallout";
 import ElectricalProgress from "./electricalProgress";
 import ThreewayProgress from "./threewayProgress";
@@ -33,6 +36,18 @@ type AssistantMessageBubbleProps = {
   onCitationSelect?: (assistantMessageId: string, chunkIndex: number) => void;
 };
 
+function isParameterListItem(node?: Element) {
+  // 항목 사이에 빈 줄이 있으면 Markdown이 첫 문장을 p로 감싼다.
+  const firstContent = (element?: Element) =>
+    element?.children.find(child => child.type !== "text" || child.value.trim());
+  const first = firstContent(node);
+  const label = first?.type === "element" && first.tagName === "p" ? firstContent(first) : first;
+  if (label?.type !== "element" || label.tagName !== "strong" || label.children.length !== 1) return false;
+
+  const title = label.children[0];
+  return title.type === "text" && parameterListTitle.test(title.value.trim());
+}
+
 export default function AssistantMessageBubble({
   ladderAddresses,
   message,
@@ -58,6 +73,7 @@ export default function AssistantMessageBubble({
   const isThinking = isGenerating;
   const isThreeway = message.llmMode === "3wayVer2";
   const isInterrupted = !isThinking && (isPlaceholderLoading || message.metadata?.request_failed === true);
+  const isCompleteThreeway = isThreeway && !isThinking && !isInterrupted;
   const generationId = message.metadata?.generation_id;
   const choices = message.metadata?.document_choices;
   const opened = message.metadata?.opened_document || message.metadata?.ui_action?.type === "open_document";
@@ -292,8 +308,11 @@ export default function AssistantMessageBubble({
           <div className={`${styles.markdownContent}${Array.isArray(message.metadata?.document_choices) ? ` ${styles.documentChoices}` : ""}`}>
             <ReactMarkdown
               remarkPlugins={[[remarkGfm, { singleTilde: false }], remarkAnswerFormatting,
-                [remarkAnswerCallouts, { auto: !isThinking && !isInterrupted }]]}
-              rehypePlugins={ladderAddresses && openAnswerSignal && Number.isFinite(Number(message.id)) ? [signalButtons(ladderAddresses)] : []}
+                [remarkAnswerCallouts, { auto: !isThinking && !isInterrupted, warning: isThreeway, alarm: isThreeway }]]}
+              rehypePlugins={[
+                ...(isCompleteThreeway ? [rehypeAlarmHighlights, rehypeParameterHighlights] : []),
+                ...(ladderAddresses && openAnswerSignal && Number.isFinite(Number(message.id)) ? [signalButtons(ladderAddresses)] : []),
+              ]}
               components={{
                 button: ({ value, children }) => <SignalButton address={String(value)}
                   onSelect={address => openAnswerSignal?.(address, Number(message.id), getLadderChunks(message.metadata))}>{children}</SignalButton>,
@@ -305,7 +324,11 @@ export default function AssistantMessageBubble({
                   >{children}</AnswerCallout>
                 ),
                 p: ({ children, ...props }) => <p {...props}>{renderWithBreakTags(children)}</p>,
-                li: ({ children, ...props }) => <li {...props}>{renderWithBreakTags(children)}</li>,
+                li: ({ node, children, className, ...props }) => {
+                  const parameter = isCompleteThreeway && isParameterListItem(node);
+                  const itemClass = parameter ? [className, styles.parameterItem].filter(Boolean).join(" ") : className;
+                  return <li {...props} className={itemClass}>{renderWithBreakTags(children)}</li>;
+                },
                 td: ({ children, ...props }) => <td {...props}>{renderWithBreakTags(children)}</td>,
                 th: ({ children, ...props }) => <th {...props}>{renderWithBreakTags(children)}</th>,
                 a: ({ href, children, ...props }) => {

@@ -61,7 +61,7 @@ class SearchService:
         self._seeds: dict[str, tuple[np.ndarray, FactSources]] = {}
         self.passage_scope = self.table_scope = None  # Boolean row masks for the active manual scope.
 
-    # ------------------------------------------------------------------ HippoRAG
+    #region HippoRAG
     def hippo(self):
         if self._hippo is None:
             for p in (settings.VENDOR / "MMGR", settings.VENDOR / "IntegratedKG", settings.REPO):
@@ -88,6 +88,7 @@ class SearchService:
                 raise ValueError("HippoRAG node order differs from the integrated graph")
             self._hippo = h
         return self._hippo
+    #endregion
 
     def prepare_integrated(self) -> None:
         self.hippo()
@@ -153,13 +154,17 @@ class SearchService:
             raise ValueError("no positive HippoRAG seed score")
         return seed / seed.sum(), _fact_sources(h, facts)
 
-    # ------------------------------------------------------------------ search
+    #region Search-I
     def search(self, question: str, mode: str, top_k: int = 10,
                seed_type: str | None = None, *, fact_sources: FactSources | None = None) -> list[dict[str, Any]]:
+        # 질문이 비어있거나, 요청한 검색 개수가 1개 미만인지 체크
         if not question.strip() or top_k < 1:
             raise ValueError("empty question or non-positive top_k")
+
+        # BRANCHES["A"]
         if mode == "text":
             return self._search_text(question, top_k, fact_sources=fact_sources)
+        
         if mode not in MODES:
             raise ValueError(f"mode must be one of {MODES}")
 
@@ -197,6 +202,7 @@ class SearchService:
         return [self._passage(int(r), float(cand[r])) if r < n_pass
                 else self._table(int(r) - n_pass, float(cand[r]))
                 for r in order[:top_k]]
+    #endregion
 
     def dense(self, question: str, top_k: int) -> list[dict[str, Any]]:
         """[V] vanilla RAG: bge-m3 cosine over the text chunks (HippoRAG's passage vectors), no graph, no LLM."""
@@ -226,6 +232,7 @@ class SearchService:
     # 질문과 벡터 유사도가 높은 사실을 최대 5개 찾고, 그중 답을 찾는데 도움이 되는 사실을 LLM으로 골라 그래프 검색에 넘겨줌.
     # '사실'은 매뉴얼에서 미리 추출해 인덱스에 저장한 (주어,관계,목적어) 형태의 정보
     def _search_text(self, question: str, top_k: int, *, fact_sources: FactSources | None = None) -> list[dict[str, Any]]:
+
         h = self.hippo()    # HippoRAG 객체를 로드 / linking_top_k = 5, 후보를 5개로 제한
         h.global_config.damping = settings.DAMP_TEXT    # 그래프에서 점수를 전파하는 알고리즘 PPR의 damping 설정을 지정        
         h.global_config.passage_node_weight = settings.PASSAGE_WEIGHT   # PPR의 시작 점수에 문단 벡터 유사도를 얼마나 반영할지 PASSAGE_WEIGHT를 설정
@@ -244,9 +251,10 @@ class SearchService:
             if facts:
                 # pos : 검색된 문단의 위치 / sc : 문단별 점수
                 # facts로 그래프의 시작점이 될 엔티티를 찾고, ids로 각 사실의 기존 유사도 점수를 꺼냄
-                pos, sc = h.graph_search_with_fact_entities(
+                pos, sc = h.graph_search_with_fact_entities( # 실제 그래프 탐색
                     query=question, link_top_k=5, query_fact_scores=fact_scores, top_k_facts=facts,
                     top_k_fact_indices=ids, passage_node_weight=settings.PASSAGE_WEIGHT)
+                
                 if fact_sources is not None:
                     fact_sources.update(_fact_sources(h, facts))
             else:
@@ -257,15 +265,28 @@ class SearchService:
         return self._ranked_passages(pos, sc, top_k)
 
     def _ranked_passages(self, pos, scores, top_k):
+        # 검색 범위 제한 확인 - worker.py에서 set_scope를 통해 service.passage_scope = None 이므로 if문은 생략
+        # 실제 사용은 특정 PDF 문서만 검색 대상으로 지정한 경우에 사용
         if self.passage_scope is not None:
             keep = self.passage_scope[pos]
             pos, scores = np.asarray(pos)[keep], np.asarray(scores)[keep]
-        return [self._passage(int(p), float(s)) for p, s in zip(pos[:top_k], scores[:top_k])]
+
+        # 최종 후보 20개에 대한 문단 정보를 반환
+        return [
+            self._passage(int(p), float(s)) 
+            for p, s in zip(pos[:top_k], scores[:top_k])
+        ]
 
     def _passage(self, pos: int, score: float) -> dict[str, Any]:
+        # 벡터 문단 위치를 이용해서 원본 데이터를 가져옴
         row = self.passages.iloc[pos]
-        return {"type": "passage", "id": str(row["hash_id"]), "score": score,
-                "content": str(row["content"])}
+
+        return {
+            "type": "passage",              # 검색 결과 종류    →   문단과 표 구분
+            "id": str(row["hash_id"]),      # 문단 고유 ID      →   중복 제거 및 관계 연결 
+            "score": score,                 # 검색 점수         →   검색 순위 및 재정렬
+            "content": str(row["content"])  # 실제 문단 본문    →   LLM 근거 및 PDF 출처 연결
+        }
 
     def _table(self, pos: int, score: float) -> dict[str, Any]:
         t = self.tables[pos]

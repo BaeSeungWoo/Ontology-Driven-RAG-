@@ -7,7 +7,7 @@ from app.core.threeway_pdf_pages import locate_evidence_pages
 
 
 def pdf_name_key(name):
-    return unicodedata.normalize("NFC", name.strip()).casefold().removesuffix(".pdf")
+    return unicodedata.normalize("NFC", name.strip()).casefold().removesuffix(".pdf").rstrip()
 
 
 def original_pdf_path(asset_root, factory, selector, source_name):

@@ -11,6 +11,9 @@ RETRY_RULE = (
 
 _BIT = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,31}\(No\.\d+#(\d{1,6})\)", re.I)
 _CITATION = re.compile(r"\[chunk:\d+\]", re.I)
+_PARAMETER_PREFIX = re.compile(
+    r"^(Parameter(?:No\.\d+|[A-Za-z0-9_]+\(No\.\d+(?:#\d+)?\)))(?:[:：]|[은는이가])", re.I
+)
 _MAX_CYCLE = 12
 
 
@@ -19,11 +22,29 @@ def _compact(text):
 
 
 class RepetitionDetector:
-    def __init__(self, evidence=""):
+    def __init__(self, evidence="", *, check_relists=False):
         self.pending = ""
         self.recent = []
         self.evidence = _compact(evidence)
         self.bits = []
+        self.predecessors = {} if check_relists else None
+        self.previous = None
+
+    def _relisted(self, text):
+        if "|" in text:
+            self.previous = None
+            return False
+        text = re.sub(r"^주의(?:사항)?[:：]", "", text)
+        if len(text) < 18 or text.startswith("#") or text.endswith((":", "：")):
+            return False
+        text = _PARAMETER_PREFIX.sub(r"\1:", text)
+        previous, self.previous = self.previous, text
+        # Allow one reminder. Stop at the third occurrence or the same pair of explanations twice.
+        before = self.predecessors.setdefault(text, [])
+        if len(before) >= 2 or (previous and previous != text and previous in before):
+            return True
+        before.append(previous)
+        return False
 
     def _increasing_bits(self, text):
         match = _BIT.search(text)
@@ -57,6 +78,8 @@ class RepetitionDetector:
             text = _compact(text)
             if not text.strip(",.|"):
                 continue
+            if self.predecessors is not None and self._relisted(text):
+                return True
             if re.fullmatch(r"[|:-]+", text) or (len(text) < 10 and "|" not in text):
                 self.recent.clear()
                 self.bits.clear()
