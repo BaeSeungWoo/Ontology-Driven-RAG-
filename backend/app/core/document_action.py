@@ -76,11 +76,11 @@ def explicit_citation(question):
                         r"(?:를|을)?\s*(?:열어|보여|띄워)\s*(?:줘|주세요|줄래)?[.!?]?", question)
 
 
-async def model_json(llm, instruction, data):
+async def model_json(llm, instruction, data, **invoke_options):
     raw = await asyncio.wait_for(llm.ainvoke([
         {"role": "system", "content": instruction},
         {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
-    ]), timeout=20)
+    ], **invoke_options), timeout=20)
     return json.loads(raw)
 
 
@@ -269,7 +269,7 @@ async def document_reply(service, request, machine, asset_root, read_history):
         rows = await asyncio.to_thread(read_history, request.session_id, selected.message_id if selected else None)
         history = [(mid, role, content, json.loads(meta or "{}")) for mid, role, content, meta in rows if content]
         retry_id = getattr(request, "retry_message_id", None)
-        history = [r for r in history if r[0] != retry_id]
+        history = [r for r in history if r[0] != retry_id and not r[3].get("scope_blocked")]
         answers = [r for r in history if r[1] == "assistant"
                    and r[3].get("generation_status", "completed") == "completed" and not r[3].get("request_failed")]
         machine_info = service.config.machines.get(machine, {})

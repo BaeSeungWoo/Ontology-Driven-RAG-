@@ -20,6 +20,7 @@ export type ChatChunk = {
 };
 
 export type ChatMetadata = Record<string, unknown> & {
+  scope_blocked?: boolean;
   document_open_request?: boolean;
   document_choices?: DocumentChoice[];
   ui_action?: { type: "open_document"; document: ResolvedDocument };
