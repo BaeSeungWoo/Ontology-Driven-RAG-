@@ -110,7 +110,7 @@ export default function Citation({
   }));
   const visibleCards = referenceCards.filter(card => getEvidenceTab(card.chunk) === activeTab);
   const showThreewayEvidence = activeMessage?.llm_mode === "3wayVer2" && activeTab === "문서 근거"
-    && !activeMetadata?.document_open_request && !activeMetadata?.document_choices
+    && !activeMetadata?.scope_blocked && !activeMetadata?.document_open_request && !activeMetadata?.document_choices
     && !activeMetadata?.opened_document && activeMetadata?.ui_action?.type !== "open_document"
     && (!isActiveMessageGenerating || activeChunks.length > 0);
   const otherChunks = activeChunks.filter(chunk =>
@@ -318,7 +318,7 @@ export default function Citation({
               onClose={() => setLadderSignalMessageId(null)}
             />}
           </>}
-          {activeTab === "지식그래프" ? renderKnowledgeGraph() : !showThreewayEvidence && visibleCards.length === 0 && otherChunks.length === 0 && <div className={styles.emptyEvidence} role="status">
+          {activeTab === "지식그래프" && !activeMetadata?.scope_blocked ? renderKnowledgeGraph() : !showThreewayEvidence && visibleCards.length === 0 && otherChunks.length === 0 && <div className={styles.emptyEvidence} role="status">
             <EmptyIcon size={50} strokeWidth={1.6} aria-hidden="true" />
             <h3>{isNewQuestion ? "답변의 근거가 모이는 곳" : `${activeTab}가 없습니다`}</h3>
             <p>{isLoading ? "답변과 관련된 근거를 확인하고 있어요." : isNewQuestion ? <>

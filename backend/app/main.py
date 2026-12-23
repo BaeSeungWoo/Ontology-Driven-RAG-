@@ -23,6 +23,7 @@ from app.core.memory_manager import completed_history
 from app.core import answer_jobs
 from app.core.rag_repetition import RepeatedAnswerError
 from app.core.document_action import document_reply
+from app.core.question_scope import check_question_scope
 from app.core.threeway_v2 import MODE as THREEWAY_V2_MODE, answer_threeway_v2, stop_threeway_v2
 from app.service import JudgeRAGService
 from app.core.question_recommendations import recommend_questions, run_until_disconnect
@@ -227,6 +228,12 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
             user_prompt = stored
 
     async def answer_events():
+        if request.mode in {"rag", "repairHistory", THREEWAY_V2_MODE}:
+            scope = await check_question_scope(service, request.question, effective_machine_code)
+            if scope["decision"] == "BLOCK":
+                yield {"type": "metadata", "data": {"scope_blocked": True}}
+                yield {"type": "token", "data": scope["reason"]}
+                return
         reply = await document_reply(service, request, effective_machine_code, ASSET_ROOT, database.documentHistory)
         if reply is not None:
             metadata, content = reply

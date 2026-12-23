@@ -62,8 +62,9 @@ class OpenAILLM(BaseLLM):
                 if chunk.choices[0].delta.content:
                     yield chunk.choices[0].delta.content
 
-    async def ainvoke(self, messages: list) -> str:
-        response = await self.client.chat.completions.create(
+    async def ainvoke(self, messages: list, *, retry: bool = True) -> str:
+        client = self.client if retry else self.client.with_options(max_retries=0)
+        response = await client.chat.completions.create(
             model=self.model,
             messages=messages,
             stream=False,

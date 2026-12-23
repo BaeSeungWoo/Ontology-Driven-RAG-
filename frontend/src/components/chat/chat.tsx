@@ -289,7 +289,7 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
 
   const isWelcome = messages.length === 0 && selectedSessionId === null && !isSessionLoading && !isLoading;
   const lastAnswerIndex = messages.findLastIndex(({ role, metadata }) => role === "assistant" &&
-    !metadata?.document_open_request && !metadata?.document_choices && !metadata?.opened_document);
+    !metadata?.scope_blocked && !metadata?.document_open_request && !metadata?.document_choices && !metadata?.opened_document);
   const lastAnswerMessage = messages[lastAnswerIndex];
   const precedingMessage = messages[lastAnswerIndex - 1];
   const lastUserMessage = precedingMessage?.role === "user" ? precedingMessage : undefined;
