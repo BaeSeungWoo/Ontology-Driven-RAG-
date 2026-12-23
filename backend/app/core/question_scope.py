@@ -32,7 +32,7 @@ def _key(text):
 
 
 def _identifiers(code, info):
-    return (code, info["machine_name"], *info.get("machine_aliases", []), *(info.get("machine_ips") or []))
+    return (code, info["machine_name"], *info.get("machine_aliases", []))
 
 
 def _controller_names(info):
