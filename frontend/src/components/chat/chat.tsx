@@ -20,7 +20,7 @@ import {
   type LlmModel,
   type LlmMode,
 } from "@/constants/llmOptions";
-import { PERSONA_OPTIONS, type PersonaType } from "@/constants/personaOptions";
+import { PERSONA_OPTIONS, PERSONA_VISIBILITY, VISIBLE_PERSONA_OPTIONS, type PersonaType } from "@/constants/personaOptions";
 import Question, { type QuestionPayload } from "./question/question";
 import { useChat } from "@/hooks/useChat";
 import AppHeader from "@/components/navigation/appHeader";
@@ -56,9 +56,9 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
   // 기능/목적: 질문자, 프롬프트, LLM 설정, 선택 세션을 질문 전송과 히스토리에 연결한다.
   const [questioner, setQuestioner] = useState(initialQuestioner);
   const [promptNo, setPromptNo] = useState<number | null>(null);
-  const [selectedLlmMode, setSelectedLlmMode] = useState<LlmMode>("rag");
   const [selectedSessionId, setSelectedSessionId] = useState<number | null>(null);
-  const { factoryId, setFactoryId, personaType: selectedPersonaType, setPersonaType: setSelectedPersonaType, machineCode: selectedMachineCode, setMachineCode: setSelectedMachineCode, selectMachine, status: machineStatus, selectionStatus, selectionError, refreshMachines, machines, llmModel: selectedLlmModel, setLlmModel: setSelectedLlmModel } = useMachine();
+  const { factoryId, setFactoryId, personaType, setPersonaType: setSelectedPersonaType, machineCode: selectedMachineCode, setMachineCode: setSelectedMachineCode, selectMachine, status: machineStatus, selectionStatus, selectionError, refreshMachines, machines, llmModel: selectedLlmModel, setLlmModel: setSelectedLlmModel } = useMachine();
+  const [llmMode, setSelectedLlmMode] = useState<LlmMode>(PERSONA_CARDS[personaType].mode);
   const [messageJump, setMessageJump] = useState<{ messageId: number } | null>(null);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [composerEpoch, setComposerEpoch] = useState(0);
@@ -85,6 +85,22 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
     factoryId,
   });
 
+  const isWelcome = messages.length === 0 && selectedSessionId === null && !isSessionLoading && !isLoading;
+  const selectedMachine = machines.find(machine => machine.machine_code === selectedMachineCode);
+  const machineUnavailable = machineStatus !== "ready" || selectionStatus !== "ready" || !selectedMachine?.can_select;
+  const factoryUnavailable = factoryId !== "yunam_origin" ? "신규 공장 연결 준비 중" : "";
+  const personaUnavailable = {
+    operator: "",
+    maintenance: factoryUnavailable || (!selectedMachine?.has_ladder ? "래더 데이터 미준비" : ""),
+    engineer: !selectedMachine?.has_electrical ? "전기도면 데이터 미준비" : "",
+    manager: factoryUnavailable,
+  };
+  const selectedPersonaType = isWelcome && !PERSONA_VISIBILITY[personaType]
+    ? VISIBLE_PERSONA_OPTIONS.find(option => !personaUnavailable[option.value])?.value
+      ?? VISIBLE_PERSONA_OPTIONS[0]?.value ?? "operator"
+    : personaType;
+  const selectedLlmMode = selectedPersonaType === personaType ? llmMode : PERSONA_CARDS[selectedPersonaType].mode;
+
   const previousSettingsRef = useRef<{
     questioner: string;
     llmModel: LlmModel;
@@ -97,10 +113,9 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
     personaType: selectedPersonaType,
   });
 
-  const selectedMachine = machines.find(machine => machine.machine_code === selectedMachineCode);
-  const machineUnavailable = machineStatus !== "ready" || selectionStatus !== "ready" || !selectedMachine?.can_select;
   const featureUnavailable = !machineUnavailable && (
-    selectedPersonaType === "engineer" && selectedLlmMode === "electrical"
+    isWelcome && personaUnavailable[selectedPersonaType] ? personaUnavailable[selectedPersonaType]
+    : selectedPersonaType === "engineer" && selectedLlmMode === "electrical"
       ? !selectedMachine?.has_electrical ? "선택한 설비의 전기도면 인덱스가 준비되지 않았습니다." : ""
       : !["ready", "partial"].includes(selectedMachine?.readiness ?? "")
         ? "선택한 장비의 매뉴얼 검색 데이터가 없습니다. 다른 장비 또는 사용 가능한 전기도면 모드를 선택해 주세요."
@@ -150,6 +165,10 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
 
   const handleSendQuestion = async (payload: QuestionPayload) => {
     if (isLoading || isSessionLoading || isPromptRequiredMissing) return false;
+    if (selectedPersonaType !== personaType) {
+      setSelectedPersonaType(selectedPersonaType);
+      setSelectedLlmMode(selectedLlmMode);
+    }
     setIsCitationCollapsed(false);
     return sendQuestion({
       ...payload,
@@ -284,7 +303,6 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
     previousSettingsRef.current = nextSettings;
   }, [questioner, selectedLlmModel, selectedLlmMode, selectedPersonaType, selectedSessionId, isSettingsOpen]);
 
-  const isWelcome = messages.length === 0 && selectedSessionId === null && !isSessionLoading && !isLoading;
   const lastAnswerIndex = messages.findLastIndex(({ role, metadata }) => role === "assistant" &&
     !metadata?.document_open_request && !metadata?.document_choices && !metadata?.opened_document);
   const lastAnswerMessage = messages[lastAnswerIndex];
@@ -391,16 +409,13 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
               <h2>현장의 질문에,<br /> 근거 있는 답을.</h2>
               <p className={styles.welcomeDescription}>복잡한 매뉴얼부터 설비 문제까지.<br /> 질문하고, 답변의 근거까지 함께 확인하세요.</p>
             </div>
-            <section className={styles.personaPicker} aria-label="페르소나 선택">
+            {VISIBLE_PERSONA_OPTIONS.length > 0 && <section className={styles.personaPicker} aria-label="페르소나 선택">
               <p className={styles.personaGuide}>질문하기 전에 업무에 맞는 역할을 선택해 주세요. 선택한 역할에 맞춰 답변과 추천질문을 제공합니다.</p>
               <div className={styles.personaCards}>
-                {PERSONA_OPTIONS.map(persona => {
+                {VISIBLE_PERSONA_OPTIONS.map(persona => {
                   const card = PERSONA_CARDS[persona.value];
                   const Icon = card.icon;
-                  const unavailable = persona.value === "engineer"
-                    ? !selectedMachine?.has_electrical ? "전기도면 데이터 미준비" : ""
-                    : factoryId !== "yunam_origin" && persona.value !== "operator" ? "신규 공장 연결 준비 중"
-                    : persona.value === "maintenance" && !selectedMachine?.has_ladder ? "래더 데이터 미준비" : "";
+                  const unavailable = personaUnavailable[persona.value];
                   return (
                     <button key={persona.value} type="button" className={`${styles.personaCard} ${personaStyles.theme}`} data-persona={persona.value}
                       aria-pressed={selectedPersonaType === persona.value}
@@ -421,7 +436,7 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
                   );
                 })}
               </div>
-            </section>
+            </section>}
             {recommendations}
             </div>
           ) : <section className={styles.chatAnswerPane}>
