@@ -228,12 +228,17 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
             user_prompt = stored
 
     async def answer_events():
+        show_progress = request.background and request.mode == THREEWAY_V2_MODE
         if request.mode in {"rag", "repairHistory", THREEWAY_V2_MODE}:
+            if show_progress:
+                yield {"type": "progress", "data": {"stage": "question_analysis", "message": "장비/매뉴얼 확인 중"}}
             scope = await check_question_scope(service, request.question, effective_machine_code)
             if scope["decision"] == "BLOCK":
                 yield {"type": "metadata", "data": {"scope_blocked": True}}
                 yield {"type": "token", "data": scope["reason"]}
                 return
+        if show_progress:
+            yield {"type": "progress", "data": {"stage": "document_request", "message": "문서 열기 요청인지 확인하는 중"}}
         reply = await document_reply(service, request, effective_machine_code, ASSET_ROOT, database.documentHistory)
         if reply is not None:
             metadata, content = reply

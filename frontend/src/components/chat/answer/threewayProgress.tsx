@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Check, ChevronRight, CircleAlert } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, ListTree } from "lucide-react";
 import type { ChatMetadata } from "@/types/chatApi";
 import styles from "./threewayProgress.module.css";
 
-const LOADING_MESSAGE = "답변에 필요한 자료를 불러오는 중입니다. 잠시만 기다려주세요.";
+const LOADING_MESSAGE = "답변에 필요한 자료를 불러오는 중";
 
 function duration(ms: number) {
   const seconds = Math.max(0, ms / 1000);
@@ -41,47 +41,44 @@ export default function ThreewayProgress({ metadata, isGenerating, failed }: {
   const current = metadata?.threeway_phase === "loading_index"
     ? LOADING_MESSAGE
     : last?.message ?? "질문 처리 준비 중";
-  const timeline = steps.length > 0 && (
-    <ol className={styles.steps} aria-label="답변 처리 단계">
-      {steps.map((step, index) => {
-        const currentStep = isGenerating && index === steps.length - 1;
-        const interrupted = failed && index === steps.length - 1;
-        const end = steps[index + 1]?.elapsed_ms ?? elapsed;
-        const state = currentStep ? "current" : interrupted ? "interrupted" : "done";
-        return (
-          <li key={`${step.stage}-${index}`} data-state={state} aria-current={currentStep ? "step" : undefined}>
-            <span className={styles.marker} aria-hidden="true">
-              {currentStep ? <span className={styles.spinner} /> : interrupted ? <CircleAlert size={14} /> : <Check size={14} />}
-            </span>
-            <span>{currentStep ? current : step.message}{interrupted && <small className={styles.interrupted}>중단</small>}</span>
-            {end !== undefined && <span className={styles.duration}>{duration(end - (step.elapsed_ms ?? 0))}</span>}
-          </li>
-        );
-      })}
-    </ol>
-  );
-
-  if (isGenerating) {
+  const generationStart = steps.findIndex(step => step.stage === "worker_queue");
+  const rows = steps.map((step, index) => {
+    const currentStep = isGenerating && index === steps.length - 1;
+    const interrupted = failed && index === steps.length - 1;
+    const end = steps[index + 1]?.elapsed_ms ?? elapsed;
+    const state = currentStep ? "current" : interrupted ? "interrupted" : "done";
     return (
-      <section className={styles.panel} aria-label="답변 진행 상황">
-        <div className={styles.heading}>
-          <strong>답변 진행 상황</strong>
-          <span className={styles.duration}>경과 {duration(elapsed ?? 0)}</span>
-        </div>
-        <p className={steps.length ? styles.visuallyHidden : styles.waiting} role="status">{current}</p>
-        {timeline}
-      </section>
+      <li key={`${step.stage}-${index}`} className={styles.step} data-state={state} aria-current={currentStep ? "step" : undefined}>
+        <span className={styles.marker} aria-hidden="true">
+          {currentStep ? <span className={styles.spinner} /> : interrupted ? <CircleAlert size={14} /> : <Check size={14} />}
+        </span>
+        <span>{currentStep ? current : step.message}{interrupted && <small className={styles.interrupted}>중단</small>}</span>
+        {end !== undefined && <span className={styles.duration}>{duration(end - (step.elapsed_ms ?? 0))}</span>}
+      </li>
     );
-  }
+  });
 
   return (
-    <details className={styles.panel}>
+    <details className={styles.panel} aria-label="답변 진행 상황">
       <summary className={styles.heading}>
         <ChevronRight className={styles.disclosure} size={16} aria-hidden="true" />
-        <strong>답변 진행 상황</strong>
-        {elapsed !== undefined && <span className={styles.duration}>총 {duration(elapsed)}</span>}
+        {isGenerating ? <>
+          <span className={styles.spinner} aria-hidden="true" />
+          <strong className={styles.current} role="status" title={current}>{current}</strong>
+        </> : <strong>답변 진행 상황</strong>}
+        {elapsed !== undefined && <span className={styles.duration}>{isGenerating ? "경과" : "총"} {duration(elapsed)}</span>}
       </summary>
-      {timeline}
+      {rows.length > 0 && (
+        <ol className={styles.steps} aria-label="답변 처리 단계">
+          {generationStart < 0 ? rows : <>
+            {rows.slice(0, generationStart)}
+            <li>
+              <strong className={styles.generation}><ListTree size={16} aria-hidden="true" />답변 생성</strong>
+              <ol aria-label="답변 생성 세부 단계">{rows.slice(generationStart)}</ol>
+            </li>
+          </>}
+        </ol>
+      )}
     </details>
   );
 }

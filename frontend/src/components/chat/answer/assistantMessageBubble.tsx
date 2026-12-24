@@ -198,7 +198,7 @@ export default function AssistantMessageBubble({
       </div>
       {isThreeway && (
         <ThreewayProgress
-          key={isThinking ? (typeof generationId === "string" ? generationId : "running") : "finished"}
+          key={typeof generationId === "string" ? generationId : undefined}
           metadata={isThinking && message.metadata?.request_failed ? undefined : message.metadata}
           isGenerating={isThinking}
           failed={isInterrupted}

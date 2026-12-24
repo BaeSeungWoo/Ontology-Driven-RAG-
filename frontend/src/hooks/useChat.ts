@@ -201,6 +201,7 @@ export const useChat = ({ selectedSessionId, promptNo, onSessionId, onDocument, 
       session_id: sessionId,
       role: "assistant",
       content: "",
+      metadata: llmMode === "3wayVer2" ? started.metadata : undefined,
       created_at: new Date().toISOString(),
       questioner: normalizedQuestioner,
       model: llmModel,
@@ -290,6 +291,10 @@ export const useChat = ({ selectedSessionId, promptNo, onSessionId, onDocument, 
     try {
       const started = await startAnswer(factoryId, assistant.model || settings.llmModel, assistant.session_id,
         user.content, mode, persona, true, assistant.message_id, selectedCitation, promptNo);
+      if (mode === "3wayVer2") {
+        conversation.messages = conversation.messages.map(item => item.message_id === assistant.message_id
+          ? { ...item, content: started.content, metadata: started.metadata } : item);
+      }
       return await observeAnswer(conversation, assistant.session_id, assistant.message_id, String(started.metadata.generation_id), epoch);
     } catch {
       conversation.error = "답변을 다시 시작하지 못했습니다.";

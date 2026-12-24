@@ -184,7 +184,7 @@ async def worker_events(operation, *, factory_id: str, machine_code: str, **payl
         raise HTTPException(409, "선택한 공장과 장비에 맞는 3way 번들이 준비되지 않았습니다.") from exc
     pool = worker_pool()
     if operation == "stream":
-        yield {"type": "progress", "data": {"stage": "queue", "message": "질문 처리 순서를 기다리는 중"}}
+        yield {"type": "progress", "data": {"stage": "worker_queue", "message": "3way 검색 순서를 기다리는 중"}}
     async with pool.admission(bundle) as (loading, ready):
         show_loading = loading and operation == "stream"
         if show_loading:

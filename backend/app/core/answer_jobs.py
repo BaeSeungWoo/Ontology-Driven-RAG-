@@ -27,6 +27,9 @@ class AnswerJob:
         self.mode = mode
         if mode == "electrical":
             self.metadata.update(progress_started_at=self.started, progress_history=[])
+        elif mode == "3wayVer2":
+            queued = {"stage": "queue", "message": "질문 처리 순서를 기다리는 중", "at": self.started, "elapsed_ms": 0}
+            self.metadata.update(progress_history=[queued], progress_message=queued["message"], progress_updated_at=self.started)
         self.changed = asyncio.Event()
         self.task = None
         self.stopping = False
