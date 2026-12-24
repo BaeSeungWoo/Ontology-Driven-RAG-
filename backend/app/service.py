@@ -220,9 +220,11 @@ class RAGService:
         persona_type: str = "operator",
         restore_memory: bool = False,
         rag_rules: dict[str, str] | None = None,
+        threeway_rules: dict[str, str] | None = None,
     ):
         if mode == THREEWAY_MODE:
-            async with aclosing(stream_threeway_v2(question, factory_id=self.config.id, machine_code=effective_machine_code)) as stream:
+            async with aclosing(stream_threeway_v2(question, factory_id=self.config.id, machine_code=effective_machine_code,
+                                                  threeway_rules=threeway_rules)) as stream:
                 async for event in stream:
                     yield event
             return
@@ -768,6 +770,7 @@ class JudgeRAGService(RAGService):
         user_prompt: str | None = None,
         restore_memory: bool = False,
         rag_rules: dict[str, str] | None = None,
+        threeway_rules: dict[str, str] | None = None,
     ):
         if not self._is_judge_mode(mode):
             async for event in super().ask_stream(
@@ -780,6 +783,7 @@ class JudgeRAGService(RAGService):
                 persona_type=persona_type,
                 restore_memory=restore_memory,
                 rag_rules=rag_rules,
+                threeway_rules=threeway_rules,
             ):
                 yield event
             return

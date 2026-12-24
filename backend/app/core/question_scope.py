@@ -88,7 +88,12 @@ def _mismatch(mention, machines, code):
         return f"현재 선택한 {name}의 컨트롤러는 {selected}입니다. 요청하신 {text}와 일치하지 않습니다."
 
 
-async def check_question_scope(service, question, machine_code):
+def default_scope_prompt(registry_path):
+    with registry_path.open(encoding="utf-8") as registry:
+        return "\n".join(json.load(registry)["question_scope"]["instructions"])
+
+
+async def check_question_scope(service, question, machine_code, prompt=None):
     machines = service.config.machines
     current = machines[machine_code]
     controller = " ".join(filter(None, (current.get("machine_controller"), current.get("machine_ver"))))
@@ -106,8 +111,8 @@ async def check_question_scope(service, question, machine_code):
     }
     passed = {"decision": "PASS", "reason": ""}
     try:
-        with service.prompt_manager.registry_path.open(encoding="utf-8") as registry:
-            prompt = "\n".join(json.load(registry)["question_scope"]["instructions"])
+        if prompt is None:
+            prompt = default_scope_prompt(service.prompt_manager.registry_path)
         options = {"retry": False} if isinstance(service.llm, OpenAILLM) else {}
         result = Extraction.model_validate(await model_json(service.llm, prompt, data, **options))
     except Exception as exc:

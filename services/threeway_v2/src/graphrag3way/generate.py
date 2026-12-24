@@ -287,7 +287,7 @@ class Generator:
             self.scorer = scorer or Scorer(service.embedder)
 
     #region search_query 질문재작성
-    def search_query(self, question: str) -> str:
+    def search_query(self, question: str, prompt: str | None = None) -> str:
         """
             The question rewritten into the manual's terms (one LLM call per new question, cached).
             1. 이전에 재작성한 질문인지 확인
@@ -296,14 +296,18 @@ class Generator:
             4. 재작성된 질문 반환
         """
 
-        # rewrite.json(캐시)에 존재하지 않는 질문이라면
-        if question not in self._rewrites:
+        # The shared cache is keyed by question alone. Only default rewrites can use it.
+        prompt = prompt or SYSTEM_REWRITE
+        if prompt != SYSTEM_REWRITE or question not in self._rewrites:
             with timing.stage("Q.rewrite"):
                 # LLM을 이용한 질문 재작성
-                raw = self._chat(SYSTEM_REWRITE, question, max_tokens=120).strip()
+                raw = self._chat(prompt, question, max_tokens=120).strip()
 
             # LLM 응답결과를 정리 - 밑줄내림 변환, 빈칸인지 체크, 여백제거. 공백이라면 원문 전달
-            self._rewrites[question] = (raw.splitlines() or [""])[0].strip() or question
+            rewritten = (raw.splitlines() or [""])[0].strip() or question
+            if prompt != SYSTEM_REWRITE:
+                return rewritten
+            self._rewrites[question] = rewritten
 
             if settings.REWRITE_CACHE:
                 # 재생성된 결과를 rewrite.json에 저장
@@ -493,15 +497,15 @@ class Generator:
     #endregion
 
     #region I 검색
-    def _integrated(self, question: str, top_k: int) -> list[dict]:
+    def _integrated(self, question: str, top_k: int, rewrite_prompt=None) -> list[dict]:
         fact_sources = {}
-        hits = self._integrated_hits(question, top_k, fact_sources)
+        hits = self._integrated_hits(question, top_k, fact_sources, rewrite_prompt)
         for hit in hits:
             if hit["type"] == "passage":
                 hit["i_relations"] = [list(fact) for fact, sources in fact_sources.items() if hit["id"] in sources]
         return hits
 
-    def _integrated_hits(self, question: str, top_k: int, fact_sources: dict) -> list[dict]:
+    def _integrated_hits(self, question: str, top_k: int, fact_sources: dict, rewrite_prompt=None) -> list[dict]:
         """[I]: knowledge-graph passages (cross-encoder) then tables (graph order, never cross-encoded)."""
         # In order mode the passage pool is discarded. Only the integrated seed supplies evidence.
         text_sources = None if settings.I_MERGE == "order" else fact_sources
@@ -517,13 +521,15 @@ class Generator:
         # 사용자의 질문을 매뉴얼에서 사용되는 표현에 맞게 재작성하여 추가로 검색
         # 예 ) 원본질문 : "이 장비는 몇 도에서 사용할 수 있어?"
         #   재작성결과  : "장비 설치 환경의 허용 주위 온도 및 운전 온도 범위"
+        rewritten = None
         if settings.A_REWRITE:
+            rewritten = self.search_query(question, rewrite_prompt)
             # 기존 seen에 없는 문단만 pool에 추가하고 seen을 갱신
             pool += [
                 it 
                 # 질문 재작성을 통한 검색 후보(중복 제외)를 pool에 추가 적재
                 for it in self.service.search(
-                    self.search_query(question), 
+                    rewritten,
                     top_k=max(settings.A_POOL, top_k),
                     fact_sources=text_sources, 
                     **BRANCHES["A"]
@@ -555,7 +561,7 @@ class Generator:
 
         # bq : 표 검색에 쓸 질문
         # B_REWRITE가 켜져있으면 재작성된 질문을 사용
-        bq = self.search_query(question) if settings.B_REWRITE else question
+        bq = (rewritten or self.search_query(question, rewrite_prompt)) if settings.B_REWRITE else question
         # bq로 표 후보를 검색해 b에 적재. BRANCHES[B] → mode = table
         b = self.service.search(bq, top_k=max(settings.I_PPR_POOL, settings.I_TABLES), **BRANCHES["B"])
 
@@ -577,7 +583,8 @@ class Generator:
 
     #region collect_vmi
     # i-v-m 의 순서로 검색을 호출, 결과는 v-m-i 순서로 돌려줌. i를 먼저 실행하기에 v와 m이 i에서 이미 찾은 자료를 참고 가능함
-    def collect_vmi(self, question: str, top_k: int, use: str = "VMI", *, emit=None) -> dict[str, list[dict]]:
+    def collect_vmi(self, question: str, top_k: int, use: str = "VMI", *, emit=None,
+                    rewrite_prompt=None) -> dict[str, list[dict]]:
         out: dict[str, list[dict]] = {} # out[I], out[V], out[M]
         self._vmi_scorer()  # 후보의 순위를 다시 매길 점수 함수 준비
         self.failed = []    # 질문에서 실패한 검색 경로를 기록함
@@ -598,7 +605,7 @@ class Generator:
         # I 검색 실행
         if "I" in use:
             _progress(emit, "integrated_search", "문서의 관계와 표에서 근거를 검색하는 중")
-            run("I", lambda: self._integrated(question, ki)) # 반환한 문단과 표를 out["I"] 에 적재
+            run("I", lambda: self._integrated(question, ki, rewrite_prompt)) # 반환한 문단과 표를 out["I"] 에 적재
         # 본문 집합 생성
         texts = lambda k: {STRIP_IDX.sub("", it["content"], count=1)                         # noqa: E731
                            for it in out.get(k, []) if it["type"] == "passage"}
@@ -731,9 +738,10 @@ class Generator:
 
     #region Fusion_draft_VMI
     def fusion_draft_vmi(self, question: str, top_k: int = 5, use: str = "VMI", *, emit=None,
-                         prepare_citations=None, answer_format="") -> dict:
+                         prepare_citations=None, answer_format="", threeway_rules=None) -> dict:
+        rules = threeway_rules or {}
         # cllect_vmi 로 자료를 검색, 경로별 결과를 branchs에 적재.
-        branches = self.collect_vmi(question, top_k, use, emit=emit)
+        branches = self.collect_vmi(question, top_k, use, emit=emit, rewrite_prompt=rules.get("rewrite"))
 
         # 스트리밍 중이고, self.failed에 실패한 검색경로가 있으면, 빈 answer와 실패 정보가 담긴 결과를 반환하여 오류처리
         if emit is not None and self.failed:
@@ -744,7 +752,7 @@ class Generator:
         # d1 : 첫번째 초안 / d2 : 두번째 초안
         # 첫번째 초안을 만드는데 걸리는 시간을 측정. timing.stage()는 시간을 재는 코드
         with timing.stage("G.fusion"):
-            draft = self._vmi_answer(SYSTEM_FUSION_V3, lambda budget:
+            draft = self._vmi_answer(rules.get("draft1", SYSTEM_FUSION_V3), lambda budget:
                 f"{self.context_vmi(branches, budget)}\n\nQuestion: {question}\n\nAnswer:")
             d1 = parse_labels(draft, "VMID")["answer_clean"]
         
@@ -753,7 +761,7 @@ class Generator:
         if branches.get("I"):                     
             blocks = [render(it, i) for i, it in enumerate(branches["I"], 1)]
             with timing.stage("G.integrated"):
-                raw = self._vmi_answer(SYSTEM_SINGLE, lambda budget:
+                raw = self._vmi_answer(rules.get("draft2", SYSTEM_SINGLE), lambda budget:
                     f"Question: {question}\n\nSources:\n" + "\n\n".join(fit(blocks, budget)))
             d2 = NUM_CITE.sub("", raw).strip()
         # ID_HOP 설정이 켜져 있으면 부품/항목 번호로 추가 검색을 시작하고 걸린시간을 측정
@@ -769,8 +777,8 @@ class Generator:
             if hop:
                 branches = {**branches, "D": hop}
 
-        system = SYSTEM_SYNTH_V3
-        answer_format = ANSWER_FORMAT_V3 + (answer_format or DEFAULT_CALLOUT_FORMAT) + "\n"
+        system = rules.get("synth", SYSTEM_SYNTH_V3)
+        answer_format = rules.get("answer_format", ANSWER_FORMAT_V3 + (answer_format or DEFAULT_CALLOUT_FORMAT)) + "\n"
         evidence = branches
         if prepare_citations is not None:
             _progress(emit, "citations", "인용할 문서와 페이지를 연결하는 중")

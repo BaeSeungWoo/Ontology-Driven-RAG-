@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useMachine } from "@/components/machineProvider";
-import { canUseRagPreset } from "@/services/promptApi";
+import { promptPresetKind } from "@/services/promptApi";
 import { usePrompt } from "@/hooks/usePrompt";
 import type { MachineInfo, PromptSelectableRow } from "@/types/prompt";
 import type { LlmModel, LlmMode } from "@/constants/llmOptions";
@@ -41,13 +41,17 @@ export default function PromptListModal({
   selectedPersonaType,
   onSelectPersonaType,
 }: PromptListModalProps) {
-  const [draftPromptNo, setDraftPromptNo] = useState(promptNo);
   const [rows, setRows] = useState<PromptSelectableRow[] | null>(null);
   const [listFailed, setListFailed] = useState(false);
   const [editing, setEditing] = useState(false);
   const { getPromptList } = usePrompt();
   const { machines, factoryId } = useMachine();
-  const showEditor = canUseRagPreset(factoryId, selectedLlmMode, selectedPersonaType);
+  const presetKind = promptPresetKind(factoryId, selectedLlmMode, selectedPersonaType);
+  const showEditor = presetKind !== null;
+  const [selection, setSelection] = useState({
+    rag: presetKind === "rag" ? promptNo : null,
+    threeway: presetKind === "threeway" ? promptNo : null,
+  });
   const legacyFactory = factoryId === "yunam_origin";
   const electricalAvailable = !!machines.find(machine => machine.machine_code === selectedMachineCode)?.has_electrical;
 
@@ -200,7 +204,9 @@ export default function PromptListModal({
             />
           </div>
         {showEditor && (
-          <RagPromptEditor factory={factoryId} repair={selectedLlmMode === "repairHistory"} rows={rows} listFailed={listFailed} onSaved={row => setRows(old => [row, ...(old ?? []).filter(r => r.prompt_no !== row.prompt_no)])} selected={draftPromptNo} onSelect={setDraftPromptNo}
+          <RagPromptEditor key={presetKind} kind={presetKind} factory={factoryId} repair={selectedLlmMode === "repairHistory"}
+            rows={rows} listFailed={listFailed} onSaved={row => setRows(old => [row, ...(old ?? []).filter(r => r.prompt_no !== row.prompt_no)])}
+            selected={selection[presetKind]} onSelect={id => setSelection(old => ({ ...old, [presetKind]: id }))}
             onDeleted={id => {
               setRows(old => old?.filter(item => item.prompt_no !== id) ?? null);
               if (id === promptNo) onDeleteActive?.();
@@ -210,7 +216,7 @@ export default function PromptListModal({
         </div>
 
         <footer className={styles.modalActions}>
-          <button type="button" className={`${styles.closeButton} ${styles.applyButton}`} disabled={showEditor && editing} onClick={() => onApply(showEditor ? draftPromptNo : null)}>
+          <button type="button" className={`${styles.closeButton} ${styles.applyButton}`} disabled={showEditor && editing} onClick={() => onApply(showEditor ? selection[presetKind] : null)}>
             설정
           </button>
           <button type="button" className={styles.closeButton} onClick={onClose}>

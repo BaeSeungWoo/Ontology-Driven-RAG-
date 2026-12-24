@@ -175,7 +175,7 @@ async def stop_threeway_v2():
         _pool = None
 
 
-async def worker_events(operation, *, factory_id: str, machine_code: str, **payload):
+async def worker_events(operation, *, factory_id: str, machine_code: str, threeway_rules=None, **payload):
     started = monotonic()
     try:
         machine = load_machine_info(factory_id=factory_id).get(machine_code, {})
@@ -196,6 +196,9 @@ async def worker_events(operation, *, factory_id: str, machine_code: str, **payl
     try:
         if operation in {"answer", "stream"}:
             payload["answer_format"] = ANSWER_FORMAT
+        if threeway_rules:
+            keys = ("rewrite",) if operation == "search" else ("rewrite", "draft1", "draft2", "synth", "answer_format")
+            payload["threeway_rules"] = {key: threeway_rules[key] for key in keys}
         send_request(worker, operation, **payload)
         if show_loading:
             yield {"type": "metadata", "data": {"threeway_phase": "answering"}}
@@ -234,9 +237,9 @@ async def invoke(operation, **payload):
         return (await anext(events))["data"]
 
 
-async def search_threeway_v2(question, *, factory_id: str, machine_code: str, filenames=None, top_k=5):
+async def search_threeway_v2(question, *, factory_id: str, machine_code: str, filenames=None, top_k=5, threeway_rules=None):
     result = await invoke("search", question=question, filenames=filenames, top_k=top_k,
-                          factory_id=factory_id, machine_code=machine_code)
+                          factory_id=factory_id, machine_code=machine_code, threeway_rules=threeway_rules)
     return result["items"]
 
 
@@ -256,12 +259,14 @@ def answer_metadata(result):
     return metadata
 
 
-async def answer_threeway_v2(question, *, factory_id: str, machine_code: str):
-    return await invoke("answer", question=question, factory_id=factory_id, machine_code=machine_code)
+async def answer_threeway_v2(question, *, factory_id: str, machine_code: str, threeway_rules=None):
+    return await invoke("answer", question=question, factory_id=factory_id, machine_code=machine_code,
+                        threeway_rules=threeway_rules)
 
 
-async def stream_threeway_v2(question, *, factory_id: str, machine_code: str):
-    async with aclosing(worker_events("stream", question=question, factory_id=factory_id, machine_code=machine_code)) as events:
+async def stream_threeway_v2(question, *, factory_id: str, machine_code: str, threeway_rules=None):
+    async with aclosing(worker_events("stream", question=question, factory_id=factory_id, machine_code=machine_code,
+                                      threeway_rules=threeway_rules)) as events:
         async for event in events:
             if event["type"] == "result":
                 result = event["data"]

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.database import database
 from app.core.prompt_manager import PromptManager
+from app.core.threeway_prompts import default_threeway_rules, validate_threeway_rules
 from app.factories.config import get_factory_config
 from app.factories.machines import PROMPT_FACTORIES, factory_options, load_machine_info, request_factory
 from app.core.machine_readiness import machine_readiness
@@ -105,10 +106,11 @@ def getPromptList(client_request: Request, machine_code: str | None = None):
 
 def require_prompt_factory(request: Request):
     if request_factory(request) not in PROMPT_FACTORIES:
-        raise HTTPException(403, "공용 RAG 프롬프트는 연암·풍산·율곡에서 사용할 수 있습니다.")
+        raise HTTPException(403, "공용 프롬프트는 연암·풍산·율곡에서 사용할 수 있습니다.")
 
 
 rag_prompt_router = APIRouter(prefix="/rag", dependencies=[Depends(require_prompt_factory)])
+threeway_prompt_router = APIRouter(prefix="/threeway", dependencies=[Depends(require_prompt_factory)])
 
 
 def default_rag_rules():
@@ -121,6 +123,11 @@ def rag_default():
     return default_rag_rules()
 
 
+@threeway_prompt_router.get("/default")
+def threeway_default():
+    return default_threeway_rules()
+
+
 class RagPreset(BaseModel):
     name: str
     rules: dict[str, str]
@@ -128,15 +135,15 @@ class RagPreset(BaseModel):
     prompt_no: int | None = None
 
 
-@rag_prompt_router.post("")
-def save_rag_preset(preset: RagPreset):
+def _save_preset(preset: RagPreset, *, threeway: bool):
     name = preset.name.strip()
     if not name or not any(value.strip() for value in preset.rules.values()):
         raise HTTPException(422, "이름과 지시문을 입력해 주세요.")
-    if preset.rules.keys() != default_rag_rules().keys():
+    if not threeway and preset.rules.keys() != default_rag_rules().keys():
         raise HTTPException(422, "기본 지시문이 변경되었습니다. 설정을 다시 열어 주세요.")
     try:
-        number = database.save_rag_prompt(name, preset.rules, preset.author.strip(), preset.prompt_no)
+        rules = validate_threeway_rules(preset.rules) if threeway else preset.rules
+        number = database.save_rag_prompt(name, rules, preset.author.strip(), preset.prompt_no, threeway=threeway)
     except database.PromptConflict as exc:
         raise HTTPException(409, str(exc)) from exc
     except UnicodeEncodeError as exc:
@@ -146,10 +153,27 @@ def save_rag_preset(preset: RagPreset):
     return {"prompt_no": number}
 
 
+@rag_prompt_router.post("")
+def save_rag_preset(preset: RagPreset):
+    return _save_preset(preset, threeway=False)
+
+
+@threeway_prompt_router.post("")
+def save_threeway_preset(preset: RagPreset):
+    return _save_preset(preset, threeway=True)
+
+
 @rag_prompt_router.delete("/{prompt_no}", status_code=204)
 def delete_rag_preset(prompt_no: int):
     if not database.delete_rag_prompt(prompt_no):
         raise HTTPException(404, "이미 삭제되었거나 존재하지 않는 저장본입니다.")
 
 
+@threeway_prompt_router.delete("/{prompt_no}", status_code=204)
+def delete_threeway_preset(prompt_no: int):
+    if not database.delete_rag_prompt(prompt_no, threeway=True):
+        raise HTTPException(404, "이미 삭제되었거나 존재하지 않는 저장본입니다.")
+
+
 promptRouter.include_router(rag_prompt_router)
+promptRouter.include_router(threeway_prompt_router)

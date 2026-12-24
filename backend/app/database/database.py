@@ -51,14 +51,21 @@ def getPromptList():
         ).fetchall()
 
 
+# Check the mode in the write itself. Older plain-text presets belong to RAG.
+_PROMPT_MODE = (
+    "CASE WHEN JSON_QUERY(CASE WHEN ISJSON(PROMPT_TXT) = 1 THEN PROMPT_TXT END, "
+    "'$.threeway_rules') IS NULL THEN 0 ELSE 1 END = ?"
+)
+
+
 @with_thread_pool("db")
-def delete_rag_prompt(prompt_no):
+def delete_rag_prompt(prompt_no, *, threeway=False):
     # Retain the ID so an old selection can never point at another user's new preset.
     with get_db_connection() as conn:
         conn.autocommit = True
         return conn.cursor().execute(
-            "UPDATE dbo.PROMPT_TB SET PROMPT_TXT=NULL WHERE PROMPT_NO=? AND PROMPT_TXT IS NOT NULL",
-            prompt_no,
+            "UPDATE dbo.PROMPT_TB SET PROMPT_TXT=NULL WHERE PROMPT_NO=? AND PROMPT_TXT IS NOT NULL AND " + _PROMPT_MODE,
+            prompt_no, int(threeway),
         ).rowcount == 1
 
 
@@ -67,8 +74,9 @@ class PromptConflict(ValueError):
 
 
 @with_thread_pool("db")
-def save_rag_prompt(name, rules, author, prompt_no=None):
-    content = json.dumps({"rag_rules": rules}, ensure_ascii=False, indent=2)
+def save_rag_prompt(name, rules, author, prompt_no=None, *, threeway=False):
+    key = "threeway_rules" if threeway else "rag_rules"
+    content = json.dumps({key: rules}, ensure_ascii=False, indent=2)
     with get_db_connection() as conn:
         conn.autocommit = False
         try:
@@ -90,8 +98,9 @@ def save_rag_prompt(name, rules, author, prompt_no=None):
                 cur.execute("INSERT dbo.PROMPT_TB (PROMPT_NO, PROMPT_NAME, PROMPT_TXT, CREATE_USER) "
                             "VALUES (?, ?, ?, ?)", prompt_no, name, content, author)
             else:
-                cur.execute("UPDATE dbo.PROMPT_TB SET PROMPT_NAME=?, PROMPT_TXT=? WHERE PROMPT_NO=? AND PROMPT_TXT IS NOT NULL",
-                            name, content, prompt_no)
+                cur.execute("UPDATE dbo.PROMPT_TB SET PROMPT_NAME=?, PROMPT_TXT=? "
+                            "WHERE PROMPT_NO=? AND PROMPT_TXT IS NOT NULL AND " + _PROMPT_MODE,
+                            name, content, prompt_no, int(threeway))
                 if cur.rowcount != 1:
                     raise PromptConflict("선택한 프롬프트를 찾을 수 없습니다.")
             conn.commit()

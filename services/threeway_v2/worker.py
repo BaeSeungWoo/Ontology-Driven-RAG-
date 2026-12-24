@@ -106,7 +106,7 @@ def pdf_evidence(engine, docs, branch, item):
                          "section_title": title, "container_type": kind}}
 
 
-def search(data_root, question, filenames=None, top_k=5):
+def search(data_root, question, filenames=None, top_k=5, threeway_rules=None):
     docs = documents(data_root) 
     selected = None
 
@@ -117,7 +117,7 @@ def search(data_root, question, filenames=None, top_k=5):
             return []
     engine = generator(data_root)
     set_scope(engine, selected)
-    branches = engine.collect_vmi(question, top_k)
+    branches = engine.collect_vmi(question, top_k, rewrite_prompt=(threeway_rules or {}).get("rewrite"))
     if engine.failed:
         raise ValueError(f"3way 검색에 실패했습니다 ({', '.join(engine.failed)}).")
 
@@ -131,7 +131,7 @@ def search(data_root, question, filenames=None, top_k=5):
     return list(ordered.values())
 
 
-def answer(data_root, question, emit=None, answer_format=""):
+def answer(data_root, question, emit=None, answer_format="", threeway_rules=None):
     docs = documents(data_root) # 문서 목록 확보
     engine = generator(data_root)
     set_scope(engine, None)
@@ -169,7 +169,8 @@ def answer(data_root, question, emit=None, answer_format=""):
         top_k=5,                                # 검색 결과 개수 기준
         emit=emit,                              # 실시간 진행 상태 및 답변 전달
         prepare_citations=prepare_citations,    # 검색 근거와 원본 PDF 연결
-        answer_format=answer_format             # 공통 답변 형식 지시문
+        answer_format=answer_format,            # 공통 답변 형식 지시문
+        threeway_rules=threeway_rules,
     )
     
     if result.get("branch_failed"):
@@ -228,7 +229,8 @@ def main(data_root):
                         data_root, 
                         request["question"], 
                         emit if operation == "stream" else None,
-                        answer_format=request.get("answer_format", "")
+                        answer_format=request.get("answer_format", ""),
+                        threeway_rules=request.get("threeway_rules"),
                     )
             emit("result", result)
         except BrokenPipeError:

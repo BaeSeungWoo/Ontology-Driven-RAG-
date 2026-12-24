@@ -1,4 +1,5 @@
 import api from "@/services/api";
+import { isThreewayMode } from "@/constants/llmOptions";
 import type {
   CreatePromptPayload,
   MachineInfo,
@@ -77,26 +78,26 @@ export async function updatePrompt(payload: UpdatePromptPayload): Promise<Prompt
   return response.data;
 }
 
-export type RagRules = Record<string, string>;
+export type PresetKind = "rag" | "threeway";
+export type PromptRules = Record<string, string>;
 
-export async function getDefaultRagRules() {
-  return (await api.get<RagRules>("/api/prompts/rag/default")).data;
+export async function getDefaultRules(kind: PresetKind) {
+  return (await api.get<PromptRules>(`/api/prompts/${kind}/default`)).data;
 }
 
-export async function saveRagPreset(name: string, rules: RagRules, author: string, promptNo?: number) {
-  return (await api.post<{ prompt_no: number }>("/api/prompts/rag", {
+export async function savePreset(kind: PresetKind, name: string, rules: PromptRules, author: string, promptNo?: number) {
+  return (await api.post<{ prompt_no: number }>(`/api/prompts/${kind}`, {
     name, rules, author, prompt_no: promptNo,
   })).data.prompt_no;
 }
 
-export async function deleteRagPreset(id: number) {
-  await api.delete(`/api/prompts/rag/${id}`);
+export async function deletePreset(kind: PresetKind, id: number) {
+  await api.delete(`/api/prompts/${kind}/${id}`);
 }
 
-export function supportsRagPresets(factory: string) {
-  return ["yunam", "poongsan", "yulkok"].includes(factory);
-}
-
-export function canUseRagPreset(factory: string, mode: string, persona: string) {
-  return supportsRagPresets(factory) && (mode === "rag" || (mode === "repairHistory" && persona === "operator"));
+export function promptPresetKind(factory: string, mode: string, persona: string): PresetKind | null {
+  if (!["yunam", "poongsan", "yulkok"].includes(factory)) return null;
+  if (isThreewayMode(mode) && persona === "operator") return "threeway";
+  if (mode === "rag" || (mode === "repairHistory" && persona === "operator")) return "rag";
+  return null;
 }

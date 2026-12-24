@@ -24,6 +24,7 @@ from app.core import answer_jobs
 from app.core.rag_repetition import RepeatedAnswerError
 from app.core.document_action import document_reply
 from app.core.question_scope import check_question_scope
+from app.core.threeway_prompts import validate_threeway_rules
 from app.core.threeway_v2 import MODE as THREEWAY_V2_MODE, answer_threeway_v2, stop_threeway_v2
 from app.service import JudgeRAGService
 from app.core.question_recommendations import recommend_questions, run_until_disconnect
@@ -208,7 +209,8 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
     # 프론트에서는 prompt_no만 전달하고, 실제 사용자 프롬프트 원문은 서버에서 DB 기준으로 조회한다.
     user_prompt = None
     rag_rules = None
-    if request.prompt_no is not None and request.mode != THREEWAY_V2_MODE:
+    threeway_rules = None
+    if request.prompt_no is not None:
         stored = database.getUserPrompt(request.prompt_no)
         if stored is None:
             raise HTTPException(404, "선택한 프롬프트를 불러올 수 없습니다.")
@@ -216,7 +218,17 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
             preset = json.loads(stored)
         except ValueError:
             preset = None
-        if isinstance(preset, dict) and "rag_rules" in preset:
+        if request.mode == THREEWAY_V2_MODE:
+            if (config.id not in PROMPT_FACTORIES or not isinstance(preset, dict)
+                    or set(preset) != {"threeway_rules"}):
+                raise HTTPException(422, "3way Ver2용 저장본을 선택해 주세요.")
+            try:
+                threeway_rules = validate_threeway_rules(preset["threeway_rules"])
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from exc
+        elif isinstance(preset, dict) and "threeway_rules" in preset:
+            raise HTTPException(422, "3way Ver2 저장본은 해당 모드에서만 사용할 수 있습니다.")
+        elif isinstance(preset, dict) and "rag_rules" in preset:
             if service.config.id not in PROMPT_FACTORIES or not (
                 request.mode == "rag" or (request.mode == "repairHistory" and request.persona_type == "operator")
             ):
@@ -232,21 +244,24 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
         if request.mode in {"rag", "repairHistory", THREEWAY_V2_MODE}:
             if show_progress:
                 yield {"type": "progress", "data": {"stage": "question_analysis", "message": "장비/매뉴얼 확인 중"}}
-            scope = await check_question_scope(service, request.question, effective_machine_code)
+            scope = await check_question_scope(service, request.question, effective_machine_code,
+                                               threeway_rules["scope"] if threeway_rules else None)
             if scope["decision"] == "BLOCK":
                 yield {"type": "metadata", "data": {"scope_blocked": True}}
                 yield {"type": "token", "data": scope["reason"]}
                 return
         if show_progress:
             yield {"type": "progress", "data": {"stage": "document_request", "message": "문서 열기 요청인지 확인하는 중"}}
-        reply = await document_reply(service, request, effective_machine_code, ASSET_ROOT, database.documentHistory)
+        reply = await document_reply(service, request, effective_machine_code, ASSET_ROOT, database.documentHistory,
+                                     threeway_rules)
         if reply is not None:
             metadata, content = reply
             yield {"type": "metadata", "data": {**metadata, "document_open_request": True}}
             yield {"type": "token", "data": content}
             return
         if request.mode == THREEWAY_V2_MODE and not request.background:
-            result = await answer_threeway_v2(request.question, factory_id=config.id, machine_code=effective_machine_code)
+            result = await answer_threeway_v2(request.question, factory_id=config.id, machine_code=effective_machine_code,
+                                              threeway_rules=threeway_rules)
             yield {"type": "metadata", "data": result["metadata"]}
             yield {"type": "token", "data": result["answer"]}
             return
@@ -258,6 +273,7 @@ async def chat_endpoint(factory_id: str, request: ChatRequest, client_request: R
             persona_type=request.persona_type,
             user_prompt=user_prompt,
             rag_rules=rag_rules,
+            threeway_rules=threeway_rules,
             restore_memory=request.restore_memory,
             effective_machine_code=effective_machine_code,
         )

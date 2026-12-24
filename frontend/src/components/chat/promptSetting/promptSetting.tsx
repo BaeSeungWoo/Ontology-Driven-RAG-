@@ -72,7 +72,7 @@ export default function PromptSetting({
   };
 
   const handleApplyModal = (id: number | null) => {
-    onSelectPrompt?.(isThreewayMode(draftMode) ? null : id);
+    onSelectPrompt?.(id);
     onSelectLlmModel(isThreewayMode(draftMode) ? "vllm_config" : draftModel);
     onSelectLlmMode(draftMode);
     onSelectPersonaType(draftPersona);

@@ -32,7 +32,7 @@ import {
 import styles from "./chat.module.css";
 import personaStyles from "./persona.module.css";
 import { useMachine } from "@/components/machineProvider";
-import { supportsRagPresets } from "@/services/promptApi";
+import { promptPresetKind } from "@/services/promptApi";
 
 type HistorySessionMeta = Pick<
   HistoryItem,
@@ -184,7 +184,7 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
     setSelectedCitation(null);
     setSelectedSessionId(sessionId);
 
-    setPromptNo(supportsRagPresets(factoryId) && sessionMeta?.promptName && sessionMeta.promptName !== "-" ? sessionMeta.promptNo ?? null : null);
+    setPromptNo(null);
     if (sessionMeta?.questioner && sessionMeta.questioner.trim().length > 0) {
       setQuestioner(sessionMeta.questioner);
     }
@@ -210,6 +210,9 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
             ? (intent?.type === "root_cause_analysis" ? "engineer" : "manager") : selectedPersonaType);
       isHistorySessionSyncingRef.current = true;
       setSelectedPersonaType(restoredPersona);
+      if (promptPresetKind(factoryId, mode, restoredPersona) && sessionMeta?.promptName && sessionMeta.promptName !== "-") {
+        setPromptNo(sessionMeta.promptNo ?? null);
+      }
       if (mode === "cms" && restoredPersona !== "manager") {
         setSelectedLlmMode(PERSONA_CARDS[restoredPersona].mode);
         isSessionResetPendingRef.current = true;
@@ -348,7 +351,10 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
             onSelectMachineCode={code => {
               if (isSessionLoading || !machines.some(machine => machine.machine_code === code && machine.can_select)) return;
               if (code !== selectedMachineCode) resetToNewSession();
-              if (isThreewayMode(selectedLlmMode) && !machines.find(machine => machine.machine_code === code)?.has_threeway) setSelectedLlmMode("rag");
+              if (isThreewayMode(selectedLlmMode) && !machines.find(machine => machine.machine_code === code)?.has_threeway) {
+                setSelectedLlmMode("rag");
+                setPromptNo(null);
+              }
               selectMachine(code);
             }}
             onOpen={handleSettingsOpen}
@@ -411,6 +417,7 @@ export default function Chat({ initialQuestioner }: { initialQuestioner: string 
                       disabled={machineUnavailable || Boolean(unavailable)}
                       title={unavailable || undefined}
                       onClick={() => {
+                        if (isThreewayMode(selectedLlmMode)) setPromptNo(null);
                         setSelectedPersonaType(persona.value);
                         setSelectedLlmMode(card.mode);
                         setRecommendationsEnabled(true);
