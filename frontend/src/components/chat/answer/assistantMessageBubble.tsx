@@ -1,5 +1,4 @@
 import { Fragment, useState, type ReactNode } from "react";
-import type { Element } from "hast";
 import { ChevronDown } from "lucide-react";
 import Image from "next/image";
 import ReactMarkdown from "react-markdown";
@@ -7,7 +6,6 @@ import remarkGfm from "remark-gfm";
 import remarkAnswerFormatting from "./remarkAnswerFormatting";
 import remarkAnswerCallouts from "./remarkAnswerCallouts";
 import rehypeAlarmHighlights from "./rehypeAlarmHighlights";
-import rehypeParameterHighlights, { parameterListTitle } from "./rehypeParameterHighlights";
 import AnswerCallout, { calloutKind } from "./answerCallout";
 import ElectricalProgress from "./electricalProgress";
 import ThreewayProgress from "./threewayProgress";
@@ -35,18 +33,6 @@ type AssistantMessageBubbleProps = {
   onActivate?: (assistantMessageId: string) => void;
   onCitationSelect?: (assistantMessageId: string, chunkIndex: number) => void;
 };
-
-function isParameterListItem(node?: Element) {
-  // 항목 사이에 빈 줄이 있으면 Markdown이 첫 문장을 p로 감싼다.
-  const firstContent = (element?: Element) =>
-    element?.children.find(child => child.type !== "text" || child.value.trim());
-  const first = firstContent(node);
-  const label = first?.type === "element" && first.tagName === "p" ? firstContent(first) : first;
-  if (label?.type !== "element" || label.tagName !== "strong" || label.children.length !== 1) return false;
-
-  const title = label.children[0];
-  return title.type === "text" && parameterListTitle.test(title.value.trim());
-}
 
 export default function AssistantMessageBubble({
   ladderAddresses,
@@ -310,7 +296,7 @@ export default function AssistantMessageBubble({
               remarkPlugins={[[remarkGfm, { singleTilde: false }], remarkAnswerFormatting,
                 [remarkAnswerCallouts, { auto: !isThinking && !isInterrupted, warning: isThreeway, alarm: isThreeway }]]}
               rehypePlugins={[
-                ...(isCompleteThreeway ? [rehypeAlarmHighlights, rehypeParameterHighlights] : []),
+                ...(isCompleteThreeway ? [rehypeAlarmHighlights] : []),
                 ...(ladderAddresses && openAnswerSignal && Number.isFinite(Number(message.id)) ? [signalButtons(ladderAddresses)] : []),
               ]}
               components={{
@@ -324,10 +310,9 @@ export default function AssistantMessageBubble({
                   >{children}</AnswerCallout>
                 ),
                 p: ({ children, ...props }) => <p {...props}>{renderWithBreakTags(children)}</p>,
-                li: ({ node, children, className, ...props }) => {
-                  const parameter = isCompleteThreeway && isParameterListItem(node);
-                  const itemClass = parameter ? [className, styles.parameterItem].filter(Boolean).join(" ") : className;
-                  return <li {...props} className={itemClass}>{renderWithBreakTags(children)}</li>;
+                li: ({ children, ...props }) => {
+                  delete props.node;
+                  return <li {...props}>{renderWithBreakTags(children)}</li>;
                 },
                 td: ({ children, ...props }) => <td {...props}>{renderWithBreakTags(children)}</td>,
                 th: ({ children, ...props }) => <th {...props}>{renderWithBreakTags(children)}</th>,

@@ -1,5 +1,4 @@
 import type { Root, RootContent, Paragraph, Heading, Blockquote, List, Nodes } from "mdast";
-import { parameterListTitle } from "./rehypeParameterHighlights";
 
 const labels: Record<string, "summary" | "action" | "evidence"> = {
   "핵심 요약": "summary",
@@ -195,6 +194,8 @@ function warningCallout(node: Paragraph): Blockquote | undefined {
     children: [body],
   };
 }
+
+const parameterListTitle = /^Parameter\s+(?:No\.[ \t]*\d+(?:#\d+)?(?:[ \t]*[,~][ \t]*\d+(?:#\d+)?)*|[A-Za-z]+\(No\.[ \t]*\d+#\d+\))$/i;
 
 function detachParameterWarning(list: List) {
   const item = list.children.at(-1);

@@ -524,38 +524,6 @@
   list-style-type: disc;
 }
 
-.markdownContent > ul:has(> .parameterItem):not(:has(> li:not(.parameterItem))) {
-  padding-left: 0;
-  list-style: none;
-}
-
-.markdownContent > :is(ul, ol) > .parameterItem {
-  padding-block: 12px;
-  border-bottom: 1px solid var(--chat-pane-border);
-  font-size: 15px;
-  line-height: 1.8;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-
-.markdownContent > :is(ul, ol) > .parameterItem > p:first-child {
-  margin-bottom: 0;
-  font-size: inherit;
-  line-height: inherit;
-  word-break: inherit;
-}
-
-.markdownContent .parameterLabel {
-  display: inline-block;
-  max-width: 100%;
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: #e5f4ee;
-  color: #075f59;
-  font: 700 14px/1.6 Consolas, "Malgun Gothic", monospace;
-  overflow-wrap: anywhere;
-}
-
 .alarmLabel {
   padding: 2px 7px;
   border: 1px solid #fecdca;

@@ -46,6 +46,23 @@ function AnswerWithEvidence({ message = answer }: { message?: MessageItem }) {
 
 afterEach(() => { cleanup(); openPdf.mockReset(); scrollToCard.mockClear(); });
 
+it("renders mixed parameter formats as ordinary list items without badges", () => {
+  const content = [
+    "- **Parameter ZMI(No.1006#5)**: 원점 복귀 방향입니다.",
+    "- **Parameter ZRN**: 원점 복귀 신호입니다.",
+    "- **Parameter No.1423**: Parameter No.1424와 함께 확인합니다. [chunk:2]",
+    "주의사항: 설정을 확인하세요.",
+  ].join("\n");
+  render(<AnswerWithEvidence message={{ ...answer, content }} />);
+  const title = screen.getByText("Parameter No.1423", { selector: "strong" });
+  expect(title.className).toBe("");
+  const items = within(title.closest("ul")!).getAllByRole("listitem");
+  expect(items.map(item => item.className)).toEqual(["", "", ""]);
+  expect(within(items[2]).getByText(/Parameter No\.1424/)).toBe(items[2]);
+  expect(screen.getByRole("link", { name: "참조 1" }).getAttribute("href")).toBe("#chunk-2");
+  expect(screen.getByRole("region", { name: "주의사항" })).toBeDefined();
+});
+
 function rankedChunk(index: number, branch: ThreewayBranch, documentName: string, rank: number) {
   const item = chunk(index, branch);
   return { ...item, retrieval_rank: rank, metadata: { ...item.metadata, source_doc_name: documentName } };
