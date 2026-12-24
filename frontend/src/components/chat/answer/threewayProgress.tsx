@@ -41,6 +41,7 @@ export default function ThreewayProgress({ metadata, isGenerating, failed }: {
   const current = metadata?.threeway_phase === "loading_index"
     ? LOADING_MESSAGE
     : last?.message ?? "질문 처리 준비 중";
+  const dots = <span className={styles.dots} aria-hidden="true">...</span>;
   const generationStart = steps.findIndex(step => step.stage === "worker_queue");
   const rows = steps.map((step, index) => {
     const currentStep = isGenerating && index === steps.length - 1;
@@ -50,9 +51,12 @@ export default function ThreewayProgress({ metadata, isGenerating, failed }: {
     return (
       <li key={`${step.stage}-${index}`} className={styles.step} data-state={state} aria-current={currentStep ? "step" : undefined}>
         <span className={styles.marker} aria-hidden="true">
-          {currentStep ? <span className={styles.spinner} /> : interrupted ? <CircleAlert size={14} /> : <Check size={14} />}
+          {!currentStep && (interrupted ? <CircleAlert size={14} /> : <Check size={14} />)}
         </span>
-        <span>{currentStep ? current : step.message}{interrupted && <small className={styles.interrupted}>중단</small>}</span>
+        <span>
+          {currentStep ? <>{current}{dots}</> : step.message}
+          {interrupted && <small className={styles.interrupted}>중단</small>}
+        </span>
         {end !== undefined && <span className={styles.duration}>{duration(end - (step.elapsed_ms ?? 0))}</span>}
       </li>
     );
@@ -62,10 +66,12 @@ export default function ThreewayProgress({ metadata, isGenerating, failed }: {
     <details className={styles.panel} aria-label="답변 진행 상황">
       <summary className={styles.heading}>
         <ChevronRight className={styles.disclosure} size={16} aria-hidden="true" />
-        {isGenerating ? <>
-          <span className={styles.spinner} aria-hidden="true" />
-          <strong className={styles.current} role="status" title={current}>{current}</strong>
-        </> : <strong>답변 진행 상황</strong>}
+        {isGenerating ? (
+          <strong className={styles.current} role="status" title={current}>
+            <span>{current}</span>
+            {dots}
+          </strong>
+        ) : <strong>답변 진행 상황</strong>}
         {elapsed !== undefined && <span className={styles.duration}>{isGenerating ? "경과" : "총"} {duration(elapsed)}</span>}
       </summary>
       {rows.length > 0 && (
