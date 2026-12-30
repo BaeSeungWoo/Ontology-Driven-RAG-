@@ -147,9 +147,13 @@ CITATION_INSTRUCTIONS = (
     "Verify the drafts against these blocks. Omit unsupported facts and never invent a marker. "
     "Use only these chunk markers for citations, without branch labels or a separate source list.")
 CHUNK_CITATION = re.compile(r"\[chunk:[^\]\r\n]*\]", re.IGNORECASE)
+NUMERIC_GROUP = r"(?:\[\d+(?:[ \t]*,[ \t]*\d+)*\][ \t]*)+"
 NUMERIC_CITATIONS = re.compile(
-    r"(?<!\d\.)(?<!No\.)(?<=[.!?。→])[ \t]*"
-    r"(?:\[\d+(?:[ \t]*,[ \t]*\d+)*\][ \t]*)+(?=[.!?]?[ \t]*\r?$)", re.IGNORECASE)
+    r"(?P<ticks>`+).*?(?P=ticks)"  # Skip inline code, including examples with a following sentence.
+    rf"|(?<!\d\.)(?<!No\.)(?<=[.!?。→])[ \t]*{NUMERIC_GROUP}(?=[.!?]?[ \t]*\r?$)"
+    # Require a sentence ending so that e.g. "Parameter [1]." stays literal.
+    rf"|(?P<before_period>니다|세요|시오|한다|된다|있다|없다|이다)[ \t]*{NUMERIC_GROUP}(?=\.(?:\s|$))",
+    re.IGNORECASE)
 HEADINGS_VMI = {
     "V": "=== [V] Text chunks (dense search) ===",
     "M": "=== [M] Text and tables on pages retrieved by page image (figures, photos, screens, callouts) ===",
@@ -182,14 +186,22 @@ STRIP_IDX = re.compile(r"^\d+:")     # passage content is "<chunk index>:<text>"
 
 
 # ---------------------------------------------------------------------- evidence text
-def normalize_citations(answer: str, valid_markers: set[str]) -> str:
-    """Recover numeric citations only at sentence or checklist endings."""
+def normalize_citations(answer: str, valid_markers: set[str], *, stats: dict | None = None) -> str:
+    """Recover numeric citations at sentence or checklist endings. Count recoveries by group."""
     references = set(re.findall(r"(?m)^ {0,3}\[(\d+)\]:", answer))
+    counts = dict(numeric_groups=0, numeric_markers=0, recovered_before_period=0, recovered_at_line_end=0)
 
     def replace_group(match):
-        numbers = re.findall(r"\d+", match[0])
-        if any(n in references or f"[chunk:{n}]" not in valid_markers for n in numbers):
+        if match["ticks"]:
             return match[0]
+        numbers = re.findall(r"\d+", match[0])
+        if references.intersection(numbers):
+            return match[0]
+        counts["numeric_groups"] += 1
+        counts["numeric_markers"] += len(numbers)
+        if any(f"[chunk:{n}]" not in valid_markers for n in numbers):
+            return match[0]
+        counts["recovered_before_period" if match["before_period"] else "recovered_at_line_end"] += 1
         separate = re.sub(r"[ \t]*,[ \t]*", "] [", match[0])
         return separate.replace("[", "[chunk:")
 
@@ -204,8 +216,18 @@ def normalize_citations(answer: str, valid_markers: set[str]) -> str:
             fence = opening[0]
         elif not line.startswith(("    ", "\t")):
             lines[i] = NUMERIC_CITATIONS.sub(replace_group, line)
-    return CHUNK_CITATION.sub(
+    normalized = CHUNK_CITATION.sub(
         lambda m: m[0].lower() if m[0].lower() in valid_markers else "", "\n".join(lines)).strip()
+    if stats is not None:
+        tags = CHUNK_CITATION.findall(answer)
+        valid = sum(tag.lower() in valid_markers for tag in tags)
+        invalid = len(tags) - valid
+        status = "standard" if valid else "none"
+        if counts["numeric_groups"] or invalid:
+            status = "nonstandard"
+        stats.update(counts, candidates=len(valid_markers), valid_tags_before=valid, invalid_tags_before=invalid,
+                     unique_after=len(set(CHUNK_CITATION.findall(normalized))), format=status)
+    return normalized
 
 
 def render(item: dict[str, Any], rank: int) -> str:
@@ -814,8 +836,9 @@ class Generator:
                     note = (f"\n\nNote: a previous final answer gave {', '.join(bad)}, "
                             "which the manual does not contain. Use only numbers printed in the evidence.")
                     final = self._vmi_answer(system, lambda budget: final_prompt(budget, note), emit)
+        citation_stats = {}
         if prepare_citations is not None:
-            final = normalize_citations(final, valid_markers)
+            final = normalize_citations(final, valid_markers, stats=citation_stats)
         # 정규식으로 final에서 [V], [D], [1,2] 같은 인용 표기를 제거함
         clean = re.sub(r"\s*\[(?:[A-DVMI]|\d+)(?:\s*,\s*(?:[A-DVMI]|\d+))*\]", "", final).strip()
         if prepare_citations is not None:
@@ -823,6 +846,7 @@ class Generator:
 
         # _result_vmi로 최종결과를 조립해 반환
         return self._result_vmi(question, f"fusion_draft:{use}", branches, answer=final,
+                                citation_stats=citation_stats,
                                 answer_clean=clean or final, used_sources=[], drafts={"fusion": d1, "integrated": d2})
 
     #endregion

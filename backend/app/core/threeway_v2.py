@@ -254,8 +254,9 @@ def answer_metadata(result):
     metadata = {"chunks": chunks, "used_chunks": [chunk for chunk in chunks if chunk["index"] in used],
                 "images": [], "tables": [], "threeway_retrieved": result["retrieved"],
                 "threeway_source_order": result["source_order"]}
-    if "threeway_i_relations" in result:
-        metadata["threeway_i_relations"] = result["threeway_i_relations"]
+    for key in ("threeway_i_relations", "threeway_citation_stats"):
+        if key in result:
+            metadata[key] = result[key]
     return metadata
 
 

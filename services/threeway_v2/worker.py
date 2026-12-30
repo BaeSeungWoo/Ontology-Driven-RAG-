@@ -185,6 +185,7 @@ def answer(data_root, question, emit=None, answer_format="", threeway_rules=None
 
     # 최종 답변, 검색 건수, PDF근거, 출처 순서를 묶어 main()으로 반환
     return {"answer": result["answer"], "mode": result["mode"], "retrieved": result["retrieved"], "items": items,
+            "threeway_citation_stats": result["citation_stats"],
             "threeway_i_relations": relations,
             "source_order": [[item["branch"], item["type"], item["id"]] for item in result["sources"]]}
 
